@@ -247,7 +247,7 @@ details[open] > summary::after { content: "−"; }
 #validacion { padding-block: 36px; }
 .feedback-section > summary { padding: .75rem 0; }
 .feedback-section h2 { font: 700 1.15rem/1.2 var(--body); text-transform: none; }
-.feedback { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; margin-top: 1rem; }
+.feedback { max-width: 650px; margin-top: 1rem; }
 .feedback .field { margin-top: .9rem; }
 .feedback .btn { margin-top: .9rem; }
 .stat-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin-top: .85rem; }
@@ -330,7 +330,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   .experience-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .experience-box { grid-column: 1/-1; }
   .experience-card { min-height: 235px; }
-  .cards, .booking-grid, .location, .faq, .feedback { grid-template-columns: 1fr; }
+  .cards, .booking-grid, .location, .faq { grid-template-columns: 1fr; }
   .how-grid { gap: .8rem; }
   .how-grid h3 { font-size: 1.16rem; }
   .footer { padding-bottom: 4.8rem; }
@@ -402,7 +402,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .portal-account strong { display: block; overflow-wrap: anywhere; }
 .portal-account span { color: var(--violet); font-size: .9rem; }
 .portal-account .btn { flex: none; }
-.portal-steps { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); padding: 0; list-style: none; gap: .5rem; margin: 0 0 1.15rem; counter-reset: portal-step; }
+.portal-steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 0; list-style: none; gap: .5rem; margin: 0 0 1.15rem; counter-reset: portal-step; }
+.portal-player { min-width:0; margin:0; padding:.75rem; border:1px solid var(--line); border-radius:8px; }
+.portal-player legend { padding-inline:.35rem; }
+.record-players summary { cursor:pointer; }
 .portal-steps li { padding: .55rem; border-bottom: 2px solid var(--line); color: var(--muted); font-size: .9rem; counter-increment: portal-step; }
 .portal-steps li::before { content: counter(portal-step) ". "; }
 .portal-steps li[aria-current] { border-color: var(--pink); color: var(--ink); font-weight: 700; }
@@ -457,6 +460,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .dashboard-stats dt { color:var(--muted); font-size:.85rem; }
 .dashboard-stats dd { color:var(--violet); font-weight:700; font-size:clamp(1.25rem,3vw,1.9rem); overflow-wrap:anywhere; }
 .dashboard-summaries { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.demo-metrics { margin-top:1.15rem; }
+.demo-metrics .portal-actions { margin-top:.85rem; }
 .dashboard-summary, .dashboard-visit { min-width:0; display:grid; gap:.6rem; justify-items:start; align-content:start; background:#100d20; border:1px solid var(--line); border-radius:8px; padding:clamp(.78rem,2vw,1.15rem); }
 .dashboard-list { width:100%; list-style:none; padding:0; margin:0; }
 .dashboard-list li { border-top:1px solid var(--line); padding:.4rem 0; display:grid; gap:.05rem; }
@@ -477,16 +482,17 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .dashboard-client {
   display:grid;
   grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
-  grid-template-areas:"visit assistant" "activity assistant";
-  grid-template-rows:auto 1fr;
+  grid-template-areas:"activity assistant";
   gap:.85rem;
   align-items:start;
 }
 .dashboard-client #client-assistant { grid-area:assistant; min-width:0; }
 .dashboard-activity { grid-area:activity; min-width:0; }
-.dashboard-activity .dashboard-tabs { margin-top:0; }
-.dashboard-visit { grid-area:visit; background:linear-gradient(140deg,#282044,#100d20 80%); border-color:#bb9bff68; }
-.dashboard-visit h4 { font-size:1.28rem; }
+.dashboard-visit { margin-top:.85rem; background:linear-gradient(140deg,#282044,#100d20 80%); border-color:#bb9bff68; }
+.dashboard-visit h5 { margin:0; font-size:1.28rem; }
+.dashboard-reservation { margin-top:.85rem; padding:.7rem; border:1px solid var(--line); border-radius:8px; }
+.dashboard-reservation h5 { margin:.75rem 0 0; font-size:1rem; }
+.dashboard-reservation > h5:first-child { margin-top:0; }
 .dashboard-label { color:var(--violet); font-size:.86rem; font-weight:700; }
 .chat.chat-inline { position:static; width:100%; max-height:none; border-radius:8px; box-shadow:none; }
 .chat-inline .chat-log { min-height:8.5rem; height:auto; max-height:15rem; }
@@ -496,7 +502,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 }
 @media (max-width:700px) {
   .dashboard-client, .dashboard-summaries { grid-template-columns:minmax(0,1fr); }
-  .dashboard-client { grid-template-areas:"visit" "assistant" "activity"; grid-template-rows:auto; }
+  .dashboard-client { grid-template-areas:"activity" "assistant"; }
 }
 @media (max-width:530px) {
   .dashboard-queue { grid-template-columns:minmax(0,1fr); }
@@ -594,6 +600,65 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .live-box.occupied { background: #351c2c; }
 .live-box small { color: var(--muted); }
 #live-box-connection:empty { display: none; }
+.slot-map { min-width:0; margin:0; }
+.slot-map legend { padding-inline:.45rem; font-weight:700; font-size:1.1rem; }
+.slot-map .selected { color:var(--violet); }
+.box-floor { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:clamp(.35rem,2vw,1.3rem); margin-top:.85rem; }
+.box-wing { min-width:0; }
+.box-wing .live-box-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(.3rem,1.15vw,.7rem); }
+.box-zone { color:var(--violet); font-size:.82rem; font-weight:700; text-align:center; }
+.box-aisle {
+  writing-mode:vertical-rl;
+  display:grid;
+  place-items:center;
+  border-inline:1px dashed var(--line);
+  padding:.3rem;
+  color:var(--muted);
+  font-size:.72rem;
+  text-transform:uppercase;
+  letter-spacing:.12em;
+}
+.box-entrance {
+  display:grid;
+  justify-items:center;
+  gap:.12rem;
+  margin-block:.8rem .65rem;
+  padding:.4rem;
+  border:1px dashed var(--line);
+  border-radius:7px;
+  font-size:.82rem;
+  text-align:center;
+}
+.box-entrance span { font-size:.72rem; }
+.slot-box { position:relative; display:block; min-width:0; }
+.slot-box input { position:absolute; width:1px; height:1px; opacity:0; }
+.slot-box .live-box { height:100%; min-height:78px; padding:.45rem .1rem; place-content:center; text-align:center; }
+.slot-box-base, .slot-box-selected { font-size:clamp(.68rem, 2.8vw, .9rem); overflow-wrap:anywhere; }
+.slot-box input:not(:disabled) + span { cursor:pointer; }
+.slot-box input:not(:disabled):hover + span { border-color:currentColor; }
+.slot-box input:focus-visible + span { outline:2px solid var(--lime); outline-offset:3px; }
+.slot-box input:checked + span { border-color:var(--violet); background:#322347; color:var(--violet); }
+.slot-box-selected, .slot-box input:checked + span .slot-box-base { display:none; }
+.slot-box input:checked + span .slot-box-selected { display:inline; }
+#slot-map-status { margin-top:.45rem; }
+#slot-map-status:empty { display:none; }
+#slot-next:disabled { cursor:default; opacity:.5; box-shadow:none; }
+@media (max-width:500px) {
+  .box-wing .live-box { padding:.35rem .15rem; overflow-wrap:anywhere; }
+  .portal-steps { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+}
+
+.order-history-print { display:none; }
+@media print {
+  body.printing-order-history { background:#fff; color:#151515; }
+  body.printing-order-history > :not(.order-history-print) { display:none !important; }
+  .order-history-print { display:block; padding:1rem; font:11pt/1.45 system-ui, sans-serif; }
+  .order-history-print h1 { font:700 22pt/1.2 system-ui, sans-serif; text-transform:none; margin-bottom:.5rem; }
+  .order-history-print p { color:inherit; }
+  .order-history-print table { width:100%; margin-top:1rem; border-collapse:collapse; }
+  .order-history-print tr { break-inside:avoid; }
+  .order-history-print th, .order-history-print td { border:1px solid #888; padding:.35rem; text-align:left; vertical-align:top; }
+}
 .portal-menu input:disabled { opacity: .5; }
 
 .qr-scanner {
@@ -790,7 +855,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           <details><summary>¿Puedo reservar por WhatsApp?</summary><p>Inicia sesión para reservar en CyberBox. Una vez confirmado el turno, puedes compartir el resumen con tu grupo por WhatsApp.</p></details>
           <details><summary>¿El local ya está abierto?</summary><p>El sitio presenta cómo se vería CyberBox en funcionamiento. La ubicación es referencial y las reservas son de demostración.</p></details>
           <details><summary>¿Cuándo se cobra la reserva?</summary><p>Con pago en recepción, el importe queda pendiente hasta que el personal registra el cobro. El pago en línea está disponible como simulación.</p></details>
-          <details><summary>¿Quién ve los datos de mi cuenta?</summary><p>Recepción usa tu nombre, primer apellido, ID y correo para localizar tus reservas. Confitería ve tu nombre, primer apellido, ID y los artículos del pedido. Si usas el HTML de demostración, los datos se guardan en el navegador.</p></details>
+          <details><summary>¿Quién ve los datos de mi cuenta?</summary><p>Recepción usa tu nombre, apellido, ID y correo para localizar tus reservas. El panel muestra solo los últimos cuatro dígitos del DNI de cada jugador. Confitería ve tu nombre, apellido, ID y los artículos del pedido. Usa datos ficticios en la demo, que guarda los datos en el navegador.</p></details>
         </div>
       </div>
     </section>
@@ -822,18 +887,6 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
               <button class="btn" type="submit">Guardar opinión de prueba</button>
               <p class="status mascot-status" id="feedbackstatus" role="status"></p>
             </form>
-            <div class="card">
-              <h3>Métricas de la demo</h3>
-              <p class="micro">Acciones registradas en este navegador.</p>
-              <div class="stat-row">
-                <div class="stat"><strong id="visits">0</strong><span>Aperturas</span></div>
-                <div class="stat"><strong id="requests">0</strong><span>Simulaciones</span></div>
-                <div class="stat"><strong id="opinions">0</strong><span>Opiniones</span></div>
-              </div>
-              <button class="btn outline" id="export" type="button">Exportar CSV</button>
-              <button class="btn ghost" id="reset" type="button">Limpiar datos de prueba</button>
-              <p class="status" id="metricstatus" role="status"></p>
-            </div>
           </div>
         </details>
       </div>
@@ -935,6 +988,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   const key = 'cyberbox-pmv-v1';
   let persistent = true;
   let events = [];
+  let metrics = null;
   try {
     const raw = localStorage.getItem(key);
     events = raw ? JSON.parse(raw) : [];
@@ -956,6 +1010,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     persist();
   }
   function renderMetrics() {
+    if (!metrics) return;
     for (const [id, type] of [
       ['visits', 'apertura'],
       ['requests', 'simulacion'],
@@ -966,6 +1021,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       $('metricstatus').textContent =
         'Almacenamiento local no disponible; los datos se conservan solo mientras la página está abierta.';
   }
+  document.addEventListener('cyberbox:portal-render', (e) => {
+    metrics = e.detail.role === 'admin' ? $('demo-metrics') : null;
+    renderMetrics();
+  });
   const feedback = $('feedbackstatus');
   $('feedbackform').addEventListener('invalid', () => {
     feedback.dataset.mood = 'thoughtful';
@@ -987,7 +1046,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       ? 'Gracias por tu opinión. Se guardó en este navegador.'
       : 'El navegador no pudo guardar tu opinión. Estará disponible mientras esta página siga abierta.';
   });
-  $('export').addEventListener('click', () => {
+  function exportMetrics() {
     const cols = [
       'tipo',
       'fecha',
@@ -1021,8 +1080,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     $('metricstatus').textContent =
       'Archivo CSV generado con los eventos locales.';
-  });
-  $('reset').addEventListener('click', () => {
+  }
+  function resetMetrics() {
     if (
       confirm(
         '¿Eliminar las simulaciones, aperturas y opiniones guardadas en este navegador?',
@@ -1032,6 +1091,12 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       persist();
       $('metricstatus').textContent = 'Datos locales eliminados.';
     }
+  }
+  $('portal').addEventListener('click', (e) => {
+    const control = e.target.closest('button');
+    if (!control || !metrics?.contains(control)) return;
+    if (control.id === 'export') exportMetrics();
+    if (control.id === 'reset') resetMetrics();
   });
   document.addEventListener('cyberbox:booking', () => event('simulacion'));
   event('apertura');
@@ -1042,7 +1107,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 (function (root) {
   'use strict';
 
-  const boxes = ['Box 1', 'Box 2', 'Box 3'];
+  const boxes = Array.from({ length: 20 }, (_, index) => 'Box ' + (index + 1));
+  const opensAt = 10;
+  const lastStart = (plan, hours) => (plan === 'valle' ? 15 : 22) - hours;
   const plans = {
     valle: { name: 'Cyber Saver', hourly: 2000 },
     base: { name: 'Cyber Classic', hourly: 3000 },
@@ -1094,13 +1161,35 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     return upgradeState({ users: [], bookings: [], orders: [] }, demo);
   }
 
+  const clean = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  const nameLike = value => value.length <= 50 && /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]*$/u.test(value);
+
   function profileValues(input) {
-    const clean = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
     const firstName = clean(input.firstName);
     const lastName = clean(input.lastName);
-    const nameLike = value => value.length <= 50 && /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]*$/u.test(value);
     requireRule(nameLike(firstName) && nameLike(lastName), 'Escribe tu primer nombre y tu primer apellido.');
     return { firstName, lastName, name: firstName + ' ' + lastName };
+  }
+
+  function mobileValue(value) {
+    const match = /^(?:\+51)?(9\d{8})$/.exec(clean(value).replace(/[\s()-]/g, ''));
+    requireRule(match, 'Escribe un celular peruano de 9 dígitos que empiece por 9.');
+    return '+51' + match[1];
+  }
+
+  function attendeeValues(input, players) {
+    requireRule(Array.isArray(input) && input.length === players, 'Ingresa los datos de los ' + players + ' jugadores.');
+    const seen = new Set();
+    return Array.from(input, (person, index) => {
+      const firstName = clean(person?.firstName);
+      const lastName = clean(person?.lastName);
+      const dni = typeof person?.dni === 'string' ? person.dni.trim() : '';
+      requireRule(nameLike(firstName) && nameLike(lastName) && /^\d{8}$/.test(dni),
+        'Revisa los nombres, apellidos y DNI de 8 dígitos del jugador ' + (index + 1) + '.');
+      requireRule(!seen.has(dni), 'Cada jugador debe tener un DNI distinto.');
+      seen.add(dni);
+      return { firstName, lastName, dni };
+    });
   }
 
   function registrationValues(input) {
@@ -1111,7 +1200,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const password = input.password;
     requireRule(typeof password === 'string' && password.length >= 10 && password.length <= 128,
       'Usa una contraseña de 10 a 128 caracteres.');
-    return { ...profile, email, password };
+    return { ...profile, mobile: mobileValue(input.mobile), email, password };
   }
 
   function beginRegistration(state, ticket, now) {
@@ -1143,10 +1232,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     }
     remove();
     if (state.users.some(user => user.email === ticket.email)) return { error: 'Ya existe una cuenta con ese correo.', status: 409 };
-    const { email, name, firstName, lastName, salt, hash } = ticket;
+    const { email, mobile, name, firstName, lastName, salt, hash } = ticket;
     const user = {
       id: makeId(), customerId: nextCustomerId(state.users), role: 'client',
-      email, name, firstName, lastName, salt, hash, emailVerified: !ticket.demo,
+      email, mobile, name, firstName, lastName, salt, hash, emailVerified: !ticket.demo,
     };
     state.users.push(user);
     return { user };
@@ -1157,7 +1246,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   function requireProfile(user) {
-    requireRule(user?.firstName && user.lastName, 'El cliente debe completar su primer nombre y primer apellido.', 409, 'PROFILE_REQUIRED');
+    requireRule(user?.firstName && user.lastName && user.mobile,
+      'El cliente debe completar su primer nombre, primer apellido y celular.', 409, 'PROFILE_REQUIRED');
     return customerIdentity(user);
   }
 
@@ -1237,16 +1327,23 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     requireRule(plan !== 'pack' || hours === 3, 'Squad Pack dura tres horas.');
     const weekday = parsed.getUTCDay();
     requireRule(plan !== 'valle' || (weekday >= 1 && weekday <= 4), 'Cyber Saver está disponible de lunes a jueves.');
-    return { date, plan, hours, lastHour: (plan === 'valle' ? 15 : 22) - hours };
+    return { date, plan, hours, lastHour: lastStart(plan, hours) };
   }
 
   function availability(bookings, details, now, ignoreId) {
     const settings = slotSettings(details);
     const clock = limaClock(now);
     requireRule(settings.date >= clock.date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
+    const requested = details.start === undefined ? null : Number(details.start);
+    if (requested !== null) {
+      requireRule(Number.isInteger(requested) && requested >= opensAt && requested <= settings.lastHour,
+        'Elige una hora válida para ese plan y duración.', 409, 'SLOT_UNAVAILABLE');
+      requireRule(settings.date !== clock.date || requested * 60 > clock.minutes,
+        'Ese horario ya pasó. Consulta otro turno.', 409, 'SLOT_PAST');
+    }
     const occupied = bookings.filter(b => b.id !== ignoreId && b.date === settings.date && b.status === 'confirmed');
     const slots = [];
-    for (let hour = 10; hour <= settings.lastHour; hour += 1) {
+    for (let hour = requested ?? opensAt; hour <= (requested ?? settings.lastHour); hour += 1) {
       if (settings.date === clock.date && hour * 60 <= clock.minutes) continue;
       const availableBoxes = boxes.filter(box => !occupied.some(b =>
         b.box === box && hour < b.start + b.hours && hour + settings.hours > b.start));
@@ -1258,7 +1355,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   function checkSlot(bookings, settings, start, box, now, ignoreId) {
     const clock = limaClock(now);
     requireRule(settings.date >= clock.date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
-    requireRule(Number.isInteger(start) && start >= 10 && start <= settings.lastHour && boxes.includes(box),
+    requireRule(Number.isInteger(start) && start >= opensAt && start <= settings.lastHour && boxes.includes(box),
       'Elige un box y un horario válido para esa tarifa.', 409, 'SLOT_UNAVAILABLE');
     requireRule(settings.date !== clock.date || start * 60 > clock.minutes,
       'Ese horario ya pasó. Consulta los turnos disponibles.', 409, 'SLOT_PAST');
@@ -1306,7 +1403,13 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   function publicUser(user) {
-    return user && { id: user.id, email: user.email, role: user.role, ...customerIdentity(user) };
+    return user && { id: user.id, email: user.email, role: user.role, mobile: user.mobile, ...customerIdentity(user) };
+  }
+
+  function publicBooking(booking) {
+    const { attendees, ...details } = booking;
+    return { ...details, attendees: (attendees || []).map(({ firstName, lastName, dni }) =>
+      ({ firstName, lastName, documentEnding: dni.slice(-4) })) };
   }
 
   function turnTiming(item) {
@@ -1373,14 +1476,17 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const canSeeBookings = isReception(actor);
     const canSeeOrders = role === 'kitchen' || role === 'admin';
     const bookings = state.bookings.filter(b => canSeeBookings || (role === 'client' && b.owner === id))
-      .map(b => ({ ...b, customer: { ...publicUser(state.users.find(u => u.id === b.owner)), ...b.client } }));
+      .map(b => {
+        const { mobile, ...owner } = publicUser(state.users.find(u => u.id === b.owner)) || {};
+        return { ...publicBooking(b), customer: { ...owner, ...b.client } };
+      });
     const orders = state.orders.filter(o => canSeeOrders || (role === 'client' && o.owner === id))
       .map(o => {
         const customer = state.users.find(u => u.id === o.owner);
         const reservation = state.bookings.find(b => b.id === o.bookingId);
         return {
           id: o.id, code: o.code, lines: o.lines, amount: o.amount, bookingId: o.bookingId, source: o.source,
-          included: o.included, status: o.status, payment: o.payment, created: o.created,
+          included: o.included, status: o.status, payment: o.payment, created: o.created, readyNotice: o.readyNotice?.status,
           customer: o.client || customerIdentity(customer), customerName: o.client?.name || customer?.name, place: reservation && {
             code: reservation.code, box: reservation.box, date: reservation.date, start: reservation.start,
           },
@@ -1408,7 +1514,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     }
   }
 
-  function execute(state, actor, action, values, makeId, now = new Date()) {
+  function execute(state, actor, action, values, makeId, now = new Date(), demo = false) {
     const input = values || {};
     const role = actor.role;
     const reception = isReception(actor);
@@ -1426,7 +1532,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       case 'profile': {
         requireRule(client, 'Solo los clientes pueden completar esta identificación.', 403);
         const user = state.users.find(item => item.id === actor.id);
-        Object.assign(user, profileValues(input));
+        Object.assign(user, profileValues(input), { mobile: mobileValue(input.mobile) });
         return publicUser(user);
       }
       case 'create-product':
@@ -1449,12 +1555,13 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           (client ? user.id === actor.id : user.email === reference || user.customerId.toLowerCase() === reference));
         requireRule(owner, 'No encontramos un cliente con ese correo o ID.', 404);
         const previous = state.bookings.find(b => b.owner === owner.id && b.requestId === input.requestId);
-        if (previous) return { booking: previous, order: state.orders.find(o => o.bookingId === previous.id && o.included) };
+        if (previous) return { booking: publicBooking(previous), order: state.orders.find(o => o.bookingId === previous.id && o.included) };
         requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80, 'Vuelve a revisar la reserva.');
         const identity = requireProfile(owner);
         const settings = slotSettings(input);
         const players = Number(input.players);
         requireRule(Number.isInteger(players) && players >= 1 && players <= 4, 'El box admite de uno a cuatro jugadores.');
+        const attendees = attendeeValues(input.attendees, players);
         const start = Number(input.start);
         checkSlot(state.bookings, settings, start, input.box, now);
         const lines = basket(input.items || {}, state.products);
@@ -1465,12 +1572,12 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         const { date, plan, hours } = settings;
         const booking = {
           id: makeId(), code: 'B-' + (state.bookings.length + 1), requestId: input.requestId,
-          date, plan, hours, start, box: input.box, players, owner: owner.id, client: identity, status: 'confirmed',
+          date, plan, hours, start, box: input.box, players, attendees, owner: owner.id, client: identity, status: 'confirmed',
           rent, food, amount: rent + food, payment: pay, created: now.toISOString(),
         };
         state.bookings.push(booking);
         const order = lines.length ? orderRecord(state, owner.id, identity, lines, pay, booking.id, true, client ? 'client' : 'reception', now, makeId) : null;
-        return { booking, order };
+        return { booking: publicBooking(booking), order };
       }
       case 'move': {
         requireRule(reception, 'Solo recepción o administración puede cambiar turnos.', 403);
@@ -1480,7 +1587,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         const start = Number(input.start);
         checkSlot(state.bookings, settings, start, input.box, now, booking.id);
         Object.assign(booking, { date: settings.date, start, box: input.box });
-        return booking;
+        return publicBooking(booking);
       }
       case 'cancel': {
         requireRule(reception, 'Solo recepción o administración puede anular turnos.', 403);
@@ -1495,7 +1602,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             if (order.payment.status === 'pending') order.payment.status = 'void';
           }
         }
-        return booking;
+        return publicBooking(booking);
       }
       case 'payment-booking': {
         requireRule(reception, 'Solo recepción o administración puede registrar este cobro.', 403);
@@ -1503,7 +1610,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         requireRule(booking.status === 'confirmed' && booking.payment.status === 'pending', 'Este cobro ya fue registrado o no está pendiente.');
         booking.payment.status = 'recorded';
         syncBookingPayments(state, booking);
-        return booking;
+        return publicBooking(booking);
       }
       case 'order': {
         requireRule(client || reception, 'Tu cuenta no puede generar pedidos.', 403);
@@ -1533,6 +1640,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           const next = phases[phases.indexOf(order.status) + 1];
           requireRule(next && order.status !== 'cancelled' && input.status === next, 'El estado ya cambió. Actualiza la bandeja.', 409);
           order.status = next;
+          if (next === 'ready') {
+            const owner = state.users.find(user => user.id === order.owner);
+            order.readyNotice = { status: demo ? 'simulated' : owner?.emailVerified ? 'pending' : 'unavailable',
+              attempts: 0, nextAt: now.getTime() };
+          }
         }
         return order;
       }
@@ -1542,8 +1654,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   const api = {
-    boxes, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal,
-    upgradeState, emptyState, profileValues, registrationValues, beginRegistration, finishRegistration,
+    boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal,
+    upgradeState, emptyState, profileValues, attendeeValues, registrationValues, beginRegistration, finishRegistration,
     publicUser, execute,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -1557,7 +1669,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     { id: 'demo-admin', role: 'admin', name: 'Admin CyberBox', email: 'admin@cyberbox.example', password: 'CyberAdmin26!' },
     { id: 'demo-reception', role: 'reception', name: 'Recepción CyberBox', email: 'recepcion@cyberbox.example', password: 'CyberRecepcion26!' },
     { id: 'demo-kitchen', role: 'kitchen', name: 'Confitería CyberBox', email: 'confiteria@cyberbox.example', password: 'CyberConfiteria26!' },
-    { id: 'demo-client', role: 'client', name: 'Alex Demo', firstName: 'Alex', lastName: 'Demo', email: 'cliente@cyberbox.example', password: 'CyberCliente26!' },
+    { id: 'demo-client', role: 'client', name: 'Alex Demo', firstName: 'Alex', lastName: 'Demo', mobile: '+51900000000',
+      email: 'cliente@cyberbox.example', password: 'CyberCliente26!' },
   ];
   if (typeof module !== 'undefined' && module.exports) module.exports = accounts;
   else root.CyberDemoAccounts = accounts;
@@ -1591,8 +1704,12 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       const saved = localStorage.getItem(key);
       if (saved) memory = JSON.parse(saved);
     } catch { shared = false; }
-    const legacy = memory.users.find(user => user.id === 'demo-client' && user.demo && (!user.firstName || !user.lastName));
-    if (legacy) Object.assign(legacy, model.profileValues(accounts.find(user => user.id === legacy.id)));
+    const fixture = memory.users.find(user => user.id === 'demo-client' && user.demo);
+    if (fixture) {
+      const sample = accounts.find(user => user.id === fixture.id);
+      if (!fixture.firstName || !fixture.lastName) Object.assign(fixture, model.profileValues(sample));
+      fixture.mobile ||= sample.mobile;
+    }
     return model.upgradeState(memory, true);
   }
 
@@ -1672,7 +1789,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       function execute(current) {
         const user = current.users.find(account => account.id === session);
         if (!user) throw new model.RuleError('Inicia sesión para continuar.', 401);
-        return model.execute(current, user, action, input, id);
+        return model.execute(current, user, action, input, id, new Date(), true);
       }
       const result = ['view', 'availability', 'box-status', 'receipt', 'verify-qr'].includes(action) ? execute(db) : await change(execute);
       return result === undefined ? null : JSON.parse(JSON.stringify(result));
@@ -1780,14 +1897,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     reservas: {
       question: '¿Dónde veo mis reservas?',
       keywords: /\b(mis reservas|mi reserva|mi turno|mis turnos|mi partida|mi horario)\b/,
-      answer: 'En Mis reservas encontrarás el horario, el box y el estado del pago de cada turno. También puedes compartir el resumen con tu grupo.',
-      link: ['#client-records-heading', 'Abrir Mis reservas', 'bookings']
+      answer: 'En Reservas encontrarás el horario, el box y el estado del pago de cada turno. También puedes compartir el resumen con tu grupo.',
+      link: ['#client-records-heading', 'Abrir Reservas', 'bookings']
     },
     pedidos: {
       question: '¿Dónde veo mis pedidos?',
       keywords: /\b(pedid\w*|confiteri\w*|snack\w*|comida\w*|bebida\w*)\b/,
-      answer: 'En Mis pedidos puedes ver si confitería recibió tu pedido, lo está preparando o ya está listo. Usa «Pedir snacks» si quieres enviar uno nuevo.',
-      link: ['#client-records-heading', 'Abrir Mis pedidos', 'orders']
+      answer: 'En Confitería puedes revisar qué pediste y si tu pedido ya está listo. En General puedes ver cada reserva junto a sus pedidos. Usa «Pedir snacks» para enviar uno nuevo.',
+      link: ['#client-records-heading', 'Abrir Confitería', 'orders']
     }
   };
 
@@ -1799,7 +1916,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   };
 
   const guestButtons = [['tarifas', 'Tarifas'], ['reserva', 'Reservar'], ['capacidad', 'Ir con amigos']];
-  const clientButtons = [['reservas', 'Mis reservas'], ['pedidos', 'Mis pedidos'], ['pagos', 'Pagos']];
+  const clientButtons = [['reservas', 'Reservas'], ['pedidos', 'Confitería'], ['pagos', 'Pagos']];
 
   function updateTopics(suggestions) {
     quickReplies.replaceChildren(...suggestions.map(([key, label]) => {
@@ -2277,6 +2394,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     delivered: 'Entregado', cancelled: 'Anulado',
   };
   const next = { received: 'preparing', preparing: 'ready', ready: 'delivered' };
+  const readyNoticeLabels = {
+    pending: 'Aviso por correo pendiente', sent: 'Aviso enviado al correo registrado',
+    simulated: 'Aviso por correo simulado', unavailable: 'Aviso sin correo verificado', failed: 'No se pudo enviar el aviso',
+  };
   const paymentNames = {
     pending: 'Pendiente en recepción', simulated: 'Pago simulado', recorded: 'Cobro registrado', void: 'Cobro anulado',
   };
@@ -2293,6 +2414,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   let boxStatusAt = 0;
   let boxPolling = false;
   let boxOffline = false;
+  let slotPolling = false;
   let qrResult = null;
   let scanner = null;
   let cameraOpening = false;
@@ -2375,7 +2497,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
   function stepList(step) {
     return '<ol class="portal-steps" aria-label="Pasos de la reserva">' +
-      ['Turno', 'Snacks', 'Pago y confirmación'].map((label, index) =>
+      ['Turno', 'Jugadores', 'Snacks', 'Pago y confirmación'].map((label, index) =>
         '<li' + (index + 1 === step ? ' aria-current="step"' : '') + '>' + encode(label) + '</li>').join('') + '</ol>';
   }
 
@@ -2384,29 +2506,83 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       opt(slot.start + '|' + box, hour(slot.start) + ' · ' + box, choice))).join('');
   }
 
+  const usesBoxPicker = f => f.kind === 'booking' && session.user?.role === 'client';
+  const slotKey = f => [f.date, f.plan, f.hours, f.start].join('|');
+
+  function startOptions(f, clock) {
+    const first = f.date === clock.date ? Math.max(domain.opensAt, Math.floor(clock.minutes / 60) + 1) : domain.opensAt;
+    const last = domain.lastStart(f.plan, f.hours);
+    const starts = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
+    return opt('', starts.length ? 'Elige una hora' : 'Elige otra fecha', f.start) +
+      starts.map(value => opt(value, hour(value), f.start)).join('');
+  }
+
+  function boxFloor(boxes, renderBox) {
+    return `<div class="box-floor">
+      <div class="box-wing" role="group" aria-label="Zona A"><p class="box-zone">Zona A</p>
+        <div class="live-box-grid">${boxes.slice(0, 10).map(renderBox).join('')}</div>
+      </div>
+      <span class="box-aisle" aria-hidden="true">Pasillo</span>
+      <div class="box-wing" role="group" aria-label="Zona B"><p class="box-zone">Zona B</p>
+        <div class="live-box-grid">${boxes.slice(10).map(renderBox).join('')}</div>
+      </div>
+    </div>
+    <p class="box-entrance">Entrada y recepción <span>Plano esquemático</span></p>`;
+  }
+
+  function boxPicker(f) {
+    const legend = '<div class="live-box-legend"><span class="free">Disponible</span>' +
+      '<span class="occupied">Ocupado</span><span class="selected">Seleccionado</span></div>';
+    return `<fieldset class="live-box-map slot-map" aria-describedby="slot-map-note slot-map-status">
+      <legend id="slot-map-heading" tabindex="-1">Elige tu box</legend>
+      <div class="live-box-heading">
+        <p id="slot-map-note">${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)} · ${domain.plans[f.plan].name}</p>
+        ${legend}
+      </div>
+      ${boxFloor(domain.boxes, box => {
+          const available = f.availableBoxes.includes(box);
+          return `<label class="slot-box">
+            <input type="radio" name="box" value="${encode(box)}" ${available ? '' : 'disabled'} ${f.box === box && available ? 'checked' : ''}>
+            <span class="live-box ${available ? 'free' : 'occupied'}">
+              <strong>${encode(box)}</strong>
+              <span class="slot-box-base">${available ? 'Disponible' : 'Ocupado'}</span>
+              <span class="slot-box-selected" aria-hidden="true">Seleccionado</span>
+            </span>
+          </label>`;
+      })}
+      <p class="micro" id="slot-map-status" role="status">${f.availableBoxes.length ? '' : 'No quedan boxes para ese horario. Elige otra hora o fecha.'}</p>
+    </fieldset>`;
+  }
+
   function scheduleForm(f) {
     const booking = f.kind === 'move' ? dashboard.bookings.find(b => b.id === f.id) : null;
-    const fields = field('Fecha (hora de Lima)', '<input type="date" required name="date" min="' + domain.limaClock().date + '" value="' + encode(f.date) + '">')
-      + (booking ? '' : field('Tarifa', '<select name="plan">' + Object.entries(domain.plans).map(([id, plan]) => opt(id, plan.name + ' · ' + money(plan.fixed || plan.hourly) + (plan.fixed ? ' / 3 h' : ' / h'), f.plan)).join('') + '</select>')
-        + field('Duración', '<select name="hours">' + (f.plan === 'pack' ? [3] : [1, 2, 3]).map(value =>
-          opt(value, value + (value === 1 ? ' hora' : ' horas'), f.hours)).join('') + '</select>')
-        + field('Jugadores', '<select name="players">' + [1, 2, 3, 4].map(n => opt(n, n, f.players)).join('') + '</select>'));
-    const found = f.slots && (f.slots.length
+    const picker = usesBoxPicker(f);
+    const clock = domain.limaClock();
+    const date = field('Fecha (hora de Lima)', '<input type="date" required name="date" min="' + clock.date + '" value="' + encode(f.date) + '">');
+    const planSelect = field('Plan', '<select name="plan">' + Object.entries(domain.plans).map(([id, plan]) => opt(id, plan.name + ' · ' + money(plan.fixed || plan.hourly) + (plan.fixed ? ' / 3 h' : ' / h'), f.plan)).join('') + '</select>');
+    const duration = field('Duración', '<select name="hours">' + (f.plan === 'pack' ? [3] : [1, 2, 3]).map(value =>
+      opt(value, value + (value === 1 ? ' hora' : ' horas'), f.hours)).join('') + '</select>');
+    const players = field('Jugadores', '<select name="players">' + [1, 2, 3, 4].map(n => opt(n, n, f.players)).join('') + '</select>');
+    const time = picker ? field('Hora de inicio', '<select name="start" required>' + startOptions(f, clock) + '</select>') : '';
+    const fields = booking ? date : planSelect + date + duration + time + players;
+    const found = picker ? (f.availableBoxes && boxPicker(f)) : f.slots && (f.slots.length
       ? field('Hora de inicio y box', '<select name="slot" required>' + opt('', 'Elige un horario y box', f.slot) + options(f.slots, f.slot) + '</select>')
       : '<p class="portal-note">No hay boxes libres para la fecha y duración elegidas. Prueba otro día u otra duración.</p>');
     return `
       <h3 tabindex="-1">${booking ? 'Cambiar turno ' + encode(booking.code) : 'Elige el turno para tu grupo'}</h3>
-      <p>${booking ? 'Se conservan la tarifa, la duración y los snacks de la reserva.' : 'Selecciona fecha, tarifa y duración. Te mostraremos los boxes disponibles.'}</p>
+      <p>${booking ? 'Se conservan la tarifa, la duración y los snacks de la reserva.' :
+        picker ? 'Elige un plan, fecha y hora. Al consultar, podrás elegir un box en el mapa.' : 'Selecciona fecha, plan y duración para consultar los boxes disponibles.'}</p>
       <form class="portal-form" data-form="schedule">
         ${editor() && !booking
           ? field('Correo o ID del cliente registrado', '<input name="email" type="text" value="' + encode(f.email) + '" required>')
           : ''}
         <div class="portal-fields">${fields}</div>
-        ${session.user.role === 'client' && f.players === 1 ? boxMap(true) : ''}
-        <div class="portal-actions">${submit('Consultar horarios', 'consult')}</div>
+        <div class="portal-actions">${submit(picker ? 'Consultar disponibilidad' : 'Consultar horarios', 'consult')}</div>
         ${found || ''}
         <div class="portal-actions">
-          ${f.slots?.length ? submit(booking ? 'Guardar cambio de turno' : 'Continuar a snacks', 'next') : ''}
+          ${picker ? (f.availableBoxes?.length ? '<button class="btn" type="submit" value="next" id="slot-next"' +
+            (f.box ? '' : ' disabled') + '>Continuar a jugadores</button>' : '') :
+            (f.slots?.length ? submit(booking ? 'Guardar cambio de turno' : 'Continuar a jugadores', 'next') : '')}
           ${button('close', 'Volver al panel')}
         </div>
       </form>`;
@@ -2464,13 +2640,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
   function bookingFlow(f) {
     if (f.step === 1) return stepList(f.step) + scheduleForm(f);
-    if (f.step === 2) return stepList(f.step) + `
+    if (f.step === 2) return stepList(f.step) + attendeeForm(f);
+    if (f.step === 3) return stepList(f.step) + `
       <h3 tabindex="-1">¿Qué van a compartir?</h3>
       <p>Los snacks son opcionales. Si añades productos, el pedido llega a confitería cuando confirmes la reserva.</p>
       <form class="portal-form" data-form="snacks">
         ${menuFields(f.items)}
         <p class="micro" id="portal-food-subtotal">Subtotal de snacks · ${money(domain.foodTotal(currentBasket(f.items)))}</p>
-        <div class="portal-actions">${button('back', 'Volver al turno')}${submit('Revisar total y pago')}</div>
+        <div class="portal-actions">${button('back', 'Volver a jugadores')}${submit('Revisar total y pago')}</div>
       </form>`;
     return stepList(f.step) + `
       <h3 tabindex="-1">Revisa el total y confirma</h3>
@@ -2483,6 +2660,36 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         </form>
         ${breakdown(f)}
       </div>`;
+  }
+
+  function attendeeForm(f) {
+    const players = Array.from({ length: f.players }, (_, index) => {
+      const number = index + 1;
+      const person = f.attendees[index] || {};
+      return `<fieldset class="portal-player">
+        <legend>Jugador ${number}</legend>
+        <div class="portal-fields">
+          ${field('Nombres', '<input name="firstName-' + number + '" maxlength="50" value="' + encode(person.firstName) + '" required>')}
+          ${field('Apellidos', '<input name="lastName-' + number + '" maxlength="50" value="' + encode(person.lastName) + '" required>')}
+          ${field('DNI', '<input name="dni-' + number + '" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" value="' + encode(person.dni) + '" required>')}
+        </div>
+      </fieldset>`;
+    }).join('');
+    return `<h3 tabindex="-1">Registra a los jugadores</h3>
+      <p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)}</p>
+      <p>Completa los nombres, apellidos y DNI de 8 dígitos de cada persona.${session.mode?.startsWith('demo') ? ' Usa datos ficticios en la demo.' : ''}</p>
+      <form class="portal-form" data-form="attendees">
+        ${players}
+        <div class="portal-actions">${button('back', 'Volver al turno')}${submit('Continuar a snacks')}</div>
+      </form>`;
+  }
+
+  function readAttendees(f, data) {
+    return Array.from({ length: f.players }, (_, index) => ({
+      firstName: data.get('firstName-' + (index + 1)),
+      lastName: data.get('lastName-' + (index + 1)),
+      dni: data.get('dni-' + (index + 1)),
+    }));
   }
 
   function orderFlow(f) {
@@ -2509,22 +2716,27 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       </form>`;
   }
 
-  function bookingCard(booking) {
+  function bookingCard(booking, boxOnly = false) {
     const cancelled = booking.status === 'cancelled';
     const valid = !cancelled && booking.date >= domain.limaClock().date;
     const methods = booking.payment.status === 'pending' ? button('ask-payment-booking', 'Registrar cobro', 'outline', booking.id) : '';
+    const amount = boxOnly ? booking.rent : booking.amount;
+    const costLabel = boxOnly ? 'Alquiler del box' : 'Box ' + money(booking.rent) + ' · Snacks ' + money(booking.food);
     return `
       <article class="portal-record">
         <div class="portal-record-head"><h4>${booking.code} · ${booking.box}</h4>${badge(booking.status, cancelled ? 'Anulada' : 'Confirmada')}</div>
         <p><strong>${dateText(booking.date)} · ${hour(booking.start)}–${hour(booking.start + booking.hours)}</strong></p>
         <p>${domain.plans[booking.plan].name} · ${booking.players} jugadores</p>
         ${booking.customer ? '<p>' + encode(customerLabel(booking.customer)) + (editor() ? ' · ' + encode(booking.customer.email) : '') + '</p>' : ''}
-        <div class="record-money"><span>Box ${money(booking.rent)} · Snacks ${money(booking.food)}</span><strong>${money(booking.amount)}</strong></div>
+        ${booking.attendees?.length ? '<details class="record-players"><summary>Ver jugadores</summary><ul class="order-lines">' +
+          booking.attendees.map(person => '<li>' + encode(person.firstName + ' ' + person.lastName) +
+            ' · DNI ••••' + encode(person.documentEnding) + '</li>').join('') + '</ul></details>' : ''}
+        <div class="record-money"><span>${costLabel}</span><strong>${money(amount)}</strong></div>
         ${badge(booking.payment.status, paymentNames[booking.payment.status])}
         ${button('receipt-booking', 'Descargar PDF', 'outline', booking.id)}
         ${!editor() && !cancelled ? '<div class="portal-actions"><a class="btn small outline" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' +
           encodeURIComponent('CyberBox · ' + booking.box + ' · ' + dateText(booking.date) + ' · ' + hour(booking.start) + '–' + hour(booking.start + booking.hours) +
-            ' · ' + booking.players + ' jugadores · Total ' + money(booking.amount)) + '">Compartir con mi grupo</a></div>' : ''}
+            ' · ' + booking.players + ' jugadores · ' + (boxOnly ? 'Alquiler del box ' : 'Total ') + money(amount)) + '">Compartir con mi grupo</a></div>' : ''}
         ${editor() && !cancelled ? '<div class="portal-actions">' + (valid ? button('move', 'Cambiar turno', 'outline', booking.id) + button('order', 'Añadir pedido', 'outline', booking.id) : '') +
           methods + button('ask-cancel', 'Anular turno', 'ghost', booking.id) + '</div>' : ''}
       </article>`;
@@ -2533,9 +2745,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   function orderCard(order) {
     const allowsKitchen = ['admin', 'kitchen'].includes(session.user.role);
     const origin = order.source === 'reception' ? 'Recepción' : 'Cliente';
-    const location = order.place
-      ? order.place.code + ' · ' + order.place.box + ' · ' + dateText(order.place.date) + ' · ' + hour(order.place.start)
-      : 'Recoger en mostrador';
+    let location = 'Recoger en mostrador';
+    if (order.place) {
+      location = allowsKitchen ? order.place.code + ' · ' + order.place.box + ' · ' + dateText(order.place.date) + ' · ' + hour(order.place.start)
+        : 'Entrega en ' + order.place.box;
+    }
     return `
       <article class="portal-record">
         <div class="portal-record-head"><h4>Pedido ${order.code}</h4>${badge(order.status, phaseNames[order.status])}</div>
@@ -2544,6 +2758,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         <ul class="order-lines">${order.lines.map(item => '<li>' + item.count + ' × ' + encode(item.name) + '</li>').join('')}</ul>
         <div class="record-money"><span>${order.included ? 'Incluido en la reserva' : 'Total de pedido'}</span><strong>${money(order.amount)}</strong></div>
         ${badge(order.payment.status, paymentNames[order.payment.status])}
+        ${order.readyNotice ? '<p class="micro">' + readyNoticeLabels[order.readyNotice] + '</p>' : ''}
         ${!order.included && ['client', 'admin'].includes(session.user.role)
           ? button('receipt-order', 'Descargar PDF del pedido', 'outline', order.id) : ''}
         ${allowsKitchen ? '<div class="portal-actions">' + (next[order.status] ? button('order-next', 'Marcar ' + phaseNames[next[order.status]].toLowerCase(), '', order.id) : '') +
@@ -2552,9 +2767,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   const isOpenOrder = order => !['delivered', 'cancelled'].includes(order.status);
-  const byTurn = (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.box.localeCompare(b.box);
+  const byTurn = (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.box.localeCompare(b.box, 'es', { numeric: true });
   const byNewest = (a, b) => b.created.localeCompare(a.created);
-  const defaultTab = () => ({ admin: 'overview', kitchen: 'orders' }[session.user?.role] || 'bookings');
+  const defaultTab = () => ({ admin: 'overview', kitchen: 'orders', client: 'general' }[session.user?.role] || 'bookings');
 
   function dashboardHeader(title, description, actions = '') {
     return `<div class="dashboard-heading">
@@ -2575,8 +2790,26 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   function records(items, renderCard, empty) {
-    return items.length ? '<div class="portal-records">' + items.map(renderCard).join('') + '</div>'
+    return items.length ? '<div class="portal-records">' + items.map(item => renderCard(item)).join('') + '</div>'
       : '<p class="dashboard-empty">' + empty + '</p>';
+  }
+
+  function adminDemoMetrics() {
+    if (session.user?.role !== 'admin' || !session.mode?.startsWith('demo')) return '';
+    return `<section class="card demo-metrics" id="demo-metrics" aria-labelledby="demo-metrics-heading">
+      <h4 id="demo-metrics-heading">Métricas de la demo</h4>
+      <p class="micro">Acciones registradas en este navegador.</p>
+      <div class="stat-row">
+        <div class="stat"><strong id="visits">0</strong><span>Aperturas</span></div>
+        <div class="stat"><strong id="requests">0</strong><span>Simulaciones</span></div>
+        <div class="stat"><strong id="opinions">0</strong><span>Opiniones</span></div>
+      </div>
+      <div class="portal-actions">
+        <button class="btn outline" id="export" type="button">Exportar CSV</button>
+        <button class="btn ghost" id="reset" type="button">Limpiar datos de prueba</button>
+      </div>
+      <p class="status" id="metricstatus" role="status"></p>
+    </section>`;
   }
 
   function adminDashboard() {
@@ -2596,6 +2829,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
     return dashboardHeader('Panel de administración', 'Consulta los turnos, los pedidos y los importes pendientes de cobro.') +
       stats([[today.length, 'Turnos confirmados hoy'], [queue.length, 'Pedidos por atender'], [money(pending), 'Pendiente de cobro']]) +
+      boxMap() +
       `<div class="dashboard-summaries">
         <section class="dashboard-summary" aria-labelledby="admin-turnos">
           <h4 id="admin-turnos">Turnos de hoy</h4>
@@ -2607,7 +2841,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           ${orders ? '<ul class="dashboard-list">' + orders + '</ul>' : '<p>Confitería está al día.</p>'}
           ${button('tab', 'Abrir confitería', 'outline', 'orders')}
         </section>
-      </div>`;
+      </div>` + adminDemoMetrics();
   }
 
   function receptionDashboard() {
@@ -2644,7 +2878,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
   function identificationFields(user = {}) {
     return field('Primer nombre', '<input name="firstName" autocomplete="given-name" maxlength="50" value="' + encode(user.firstName) + '" required>')
-      + field('Primer apellido', '<input name="lastName" autocomplete="family-name" maxlength="50" value="' + encode(user.lastName) + '" required>');
+      + field('Primer apellido', '<input name="lastName" autocomplete="family-name" maxlength="50" value="' + encode(user.lastName) + '" required>')
+      + field('Celular peruano', '<input name="mobile" type="tel" autocomplete="tel" maxlength="22" placeholder="9 dígitos" value="' + encode(user.mobile) + '" required>');
   }
 
   function profileForm() {
@@ -2657,7 +2892,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   function needsProfile() {
-    return session.user?.role === 'client' && (!session.user.firstName || !session.user.lastName);
+    return session.user?.role === 'client' && (!session.user.firstName || !session.user.lastName || !session.user.mobile);
   }
 
   function inventoryDashboard() {
@@ -2698,14 +2933,13 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       </form>`;
   }
 
-  function boxMap(forClient = false) {
+  function boxMap() {
     return `<section class="live-box-map" aria-labelledby="live-box-heading">
       <div class="live-box-heading">
         <h4 id="live-box-heading">Mapa de boxes ahora</h4>
         <div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>
       </div>
-      ${forClient ? '<p class="micro">Consulta horarios para la fecha elegida.</p>' : ''}
-      <div class="live-box-grid" id="live-boxes"></div>
+      <div id="live-boxes"></div>
       <p class="micro" id="live-box-connection" role="status"></p>
     </section>`;
   }
@@ -2726,7 +2960,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     if (connection.textContent !== note) connection.textContent = note;
     if (!liveBoxes) return;
     const now = liveBoxes.serverTime + performance.now() - boxStatusAt;
-    grid.innerHTML = liveBoxes.boxes.map(box => {
+    grid.innerHTML = boxFloor(liveBoxes.boxes, box => {
       const turn = liveBoxes.turns.find(item => item.box === box && item.startAt <= now && item.endAt > now);
       let details = 'Disponible ahora';
       if (turn) {
@@ -2744,7 +2978,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       return `<div class="live-box ${turn ? 'occupied' : 'free'}">
         <strong>${encode(box)}</strong><span>${turn ? 'Ocupado' : 'Libre'}</span><small>${details}</small>
       </div>`;
-    }).join('');
+    });
   }
 
   async function pollBoxes() {
@@ -2759,6 +2993,62 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     } finally {
       boxPolling = false;
       paintBoxes();
+    }
+  }
+
+  async function freeBoxesFor(f) {
+    const { date, plan, hours, start } = f;
+    const slots = await api.send('availability', { date, plan, hours, start });
+    return slots.find(slot => slot.start === start)?.boxes ?? [];
+  }
+
+  function setFreeBoxes(f, boxes) {
+    f.availableBoxes = boxes;
+    if (!boxes.includes(f.box)) f.box = '';
+  }
+
+  async function pollSlot() {
+    const f = active;
+    if (!f || !usesBoxPicker(f) || f.step !== 1 || f.availableBoxes == null || busy || slotPolling || panelPage.hidden) return;
+    const key = slotKey(f);
+    const stillShowing = () => active === f && f.step === 1 && f.availableBoxes != null &&
+      !panelPage.hidden && !busy && key === slotKey(f);
+    slotPolling = true;
+    try {
+      const boxes = await freeBoxesFor(f);
+      if (!stillShowing()) return;
+      if (f.availableBoxes.join('|') === boxes.join('|')) {
+        if (boxes.length) document.getElementById('slot-map-status').textContent = '';
+        return;
+      }
+      const focused = document.activeElement;
+      const form = mount.querySelector('[data-form="schedule"]');
+      const focusInMap = focused.closest('.slot-map, #slot-next');
+      const hadBox = Boolean(f.box);
+      setFreeBoxes(f, boxes);
+      render();
+      if (form.contains(focused)) {
+        const replacement = Array.from(mount.querySelector('[data-form="schedule"]').elements)
+          .find(element => !element.disabled && element.name === focused.name &&
+            (element.name !== 'box' && element.type !== 'submit' || element.value === focused.value));
+        const target = replacement || (focusInMap && document.getElementById('slot-map-heading'));
+        target?.focus?.({ preventScroll: true });
+      }
+      if (hadBox && !f.box) document.getElementById('slot-map-status').textContent =
+        'El box seleccionado quedó ocupado. Revisa los disponibles o cambia la hora.';
+    } catch (error) {
+      if (!stillShowing()) return;
+      if (error.code === 'SLOT_PAST') {
+        f.availableBoxes = null;
+        f.start = '';
+        f.box = '';
+        render();
+        mount.querySelector('[name="start"]')?.focus({ preventScroll: true });
+        status(error.message, true);
+      } else document.getElementById('slot-map-status').textContent =
+        'No se pudo actualizar la disponibilidad. Vuelve a consultar.';
+    } finally {
+      slotPolling = false;
     }
   }
 
@@ -2781,8 +3071,43 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       }).join('') + '</div>' +
       `<details class="dashboard-history">
         <summary>Historial de confitería · ${history.length}</summary>
+        ${history.length ? '<div class="portal-actions">' + button('print-orders', 'Imprimir historial') + '</div>' : ''}
         ${records(history, orderCard, 'Todavía no hay pedidos entregados ni anulados.')}
       </details>`;
+  }
+
+  function printOrderHistory() {
+    if (!['admin', 'kitchen'].includes(session.user?.role)) return;
+    const orders = dashboard.orders.filter(order => !isOpenOrder(order)).sort(byNewest);
+    if (!orders.length) return;
+    document.querySelector('.order-history-print')?.remove();
+    const report = document.createElement('section');
+    report.className = 'order-history-print';
+    const rows = orders.map(order => {
+      const lines = order.lines.map(item => item.count + ' × ' + item.name).join(', ');
+      const date = new Date(order.created).toLocaleString('es-PE', {
+        dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima',
+      });
+      return '<tr>' + [order.code, date, customerLabel(order.customer), order.place?.box || 'Mostrador',
+        lines, phaseNames[order.status], money(order.amount)].map(value => '<td>' + encode(value) + '</td>').join('') + '</tr>';
+    }).join('');
+    report.innerHTML = `<h1>CyberBox · Historial de confitería</h1><p>${orders.length} pedidos entregados o anulados · Hora de Lima</p>
+      <table><thead><tr><th>Pedido</th><th>Fecha del pedido</th><th>Cliente</th><th>Entrega</th><th>Productos</th>
+      <th>Estado</th><th>Importe</th></tr></thead><tbody>${rows}</tbody></table>`;
+    document.body.append(report);
+    document.body.classList.add('printing-order-history');
+    const clearReport = () => {
+      report.remove();
+      if (!document.querySelector('.order-history-print')) document.body.classList.remove('printing-order-history');
+    };
+    window.addEventListener('afterprint', clearReport, { once: true });
+    try {
+      window.print();
+    } catch (error) {
+      window.removeEventListener('afterprint', clearReport);
+      clearReport();
+      throw error;
+    }
   }
 
   function nextVisit(bookings) {
@@ -2791,33 +3116,56 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       (booking.date === clock.date && (booking.start + booking.hours) * 60 > clock.minutes)));
   }
 
+  function clientOverview(bookings, orders) {
+    const upcoming = nextVisit(bookings);
+    const openOrders = orders.filter(isOpenOrder).length;
+    const linkedOrders = new Map(bookings.map(booking => [booking.id, []]));
+    const counterOrders = [];
+    for (const order of orders) (linkedOrders.get(order.bookingId) ?? counterOrders).push(order);
+
+    return `<section class="dashboard-visit" aria-labelledby="next-visit-heading">
+        <p class="dashboard-label" id="next-visit-heading">Tu próxima partida</p>
+        ${upcoming ? `<h5>${upcoming.box} · ${dateText(upcoming.date)}</h5>
+          <p>${hour(upcoming.start)}–${hour(upcoming.start + upcoming.hours)} · ${upcoming.players} jugadores</p>
+          ${badge(upcoming.payment.status, paymentNames[upcoming.payment.status])}` :
+          '<p>Todavía no tienes un turno próximo. Usa «Nueva reserva» para elegir fecha y box.</p>'}
+        <p>${openOrders === 1 ? '1 pedido en curso' : openOrders + ' pedidos en curso'}</p>
+      </section>
+      ${bookings.map(booking => {
+        const ordersForBooking = linkedOrders.get(booking.id);
+        return `<div class="dashboard-reservation">
+          ${bookingCard(booking)}
+          ${ordersForBooking.length ? '<h5>Confitería de esta reserva</h5>' + records(ordersForBooking, orderCard, '') : ''}
+        </div>`;
+      }).join('')}
+      ${counterOrders.length ? '<div class="dashboard-reservation"><h5>Pedidos sin reserva</h5>' +
+        records(counterOrders, orderCard, '') + '</div>' : ''}`;
+  }
+
+  const clientTabs = [['general', 'General'], ['bookings', 'Reservas'], ['orders', 'Confitería']];
+
   function clientDashboard() {
     const bookings = [...dashboard.bookings].sort(byTurn);
-    const upcoming = nextVisit(bookings);
     const orders = [...dashboard.orders].sort(byNewest);
-    const openOrders = orders.filter(isOpenOrder).length;
-    const showOrders = tab === 'orders';
+    const title = clientTabs.find(([id]) => id === tab)?.[1] || 'General';
+    const description = tab === 'bookings' ? 'Consulta el box y el horario de cada reserva.'
+      : tab === 'orders' ? 'Revisa los productos y el estado de tus pedidos.' : 'Organiza tu próxima partida y consulta tus pedidos.';
+    const content = tab === 'bookings' ? records(bookings, booking => bookingCard(booking, true),
+      'Tus turnos aparecerán aquí después de confirmar una reserva.') : tab === 'orders'
+      ? records(orders, orderCard, 'Todavía no tienes pedidos de confitería.') : clientOverview(bookings, orders);
 
-    return dashboardHeader('Mi CyberBox', 'Organiza tu próxima partida y consulta tus pedidos.',
-      button('booking', 'Nueva reserva', '') + button('order', 'Pedir snacks', 'outline')) +
-      (needsProfile() ? '<div class="portal-note">Completa tu primer nombre y primer apellido para reservar o pedir.'
+    const actions = (tab === 'orders' ? '' : button('booking', 'Nueva reserva', '')) +
+      (tab === 'bookings' ? '' : button('order', 'Pedir snacks', tab === 'orders' ? '' : 'outline'));
+    return dashboardHeader('Mi CyberBox', description, actions) +
+      (needsProfile() ? '<div class="portal-note">Completa tu primer nombre, primer apellido y celular para reservar o pedir.'
         + button('profile', 'Completar datos') + '</div>' : '') +
+      dashboardTabs(clientTabs, 'Mi actividad') +
       `<div class="dashboard-client">
-        <section class="dashboard-visit" aria-labelledby="next-visit-heading">
-          <p class="dashboard-label" id="next-visit-heading">Tu próxima partida</p>
-          ${upcoming ? `<h4>${upcoming.box} · ${dateText(upcoming.date)}</h4>
-            <p>${hour(upcoming.start)}–${hour(upcoming.start + upcoming.hours)} · ${upcoming.players} jugadores</p>
-            ${badge(upcoming.payment.status, paymentNames[upcoming.payment.status])}` :
-            '<p>Todavía no tienes un turno próximo. Usa «Nueva reserva» para elegir fecha y box.</p>'}
-          <p>${openOrders === 1 ? '1 pedido en curso' : openOrders + ' pedidos en curso'}</p>
+        <section class="dashboard-activity" aria-labelledby="client-records-heading">
+          <h4 id="client-records-heading" tabindex="-1">${title}</h4>
+          ${content}
         </section>
         <div id="client-assistant"></div>
-        <section class="dashboard-activity" aria-labelledby="client-records-heading">
-          ${dashboardTabs([['bookings', 'Mis reservas'], ['orders', 'Mis pedidos']], 'Mi actividad')}
-          <h4 id="client-records-heading" tabindex="-1">${showOrders ? 'Mis pedidos' : 'Mis reservas'}</h4>
-          ${showOrders ? records(orders, orderCard, 'Todavía no tienes pedidos.') :
-            records(bookings, bookingCard, 'Tus turnos aparecerán aquí después de confirmar una reserva.')}
-        </section>
       </div>`;
   }
 
@@ -3059,12 +3407,15 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       if (error.code === 'STOCK_UNAVAILABLE' && ['booking', 'order'].includes(active?.kind)) {
         await refresh().catch(() => {});
         active.items = fitStock(active.items);
-        active.step = active.kind === 'booking' ? 2 : 1;
+        active.step = active.kind === 'booking' ? 3 : 1;
         render(true);
       } else if (['SLOT_PAST', 'SLOT_UNAVAILABLE'].includes(error.code) && ['booking', 'move'].includes(active?.kind)) {
         active.step = 1;
         active.slots = null;
         active.slot = '';
+        active.availableBoxes = null;
+        active.box = '';
+        if (error.code === 'SLOT_PAST') active.start = '';
         if (active.date < domain.limaClock().date) active.date = domain.limaClock().date;
         render(true);
       }
@@ -3081,7 +3432,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     active = needsProfile() ? { kind: 'profile' } : {
       kind: 'booking', step: 1, requestId: requestId(), date: domain.limaClock().date,
       plan, hours: plan === 'pack' ? 3 : 1, players: 4, email: '',
-      slots: null, items: {}, method: 'onsite',
+      slots: null, start: '', box: '', availableBoxes: null, attendees: [], items: {}, method: 'onsite',
     };
     render(true);
   }
@@ -3113,6 +3464,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       f.players = Number(data.get('players'));
       if (editor()) f.email = String(data.get('email')).trim();
     }
+    if (data.has('start')) f.start = data.get('start') ? Number(data.get('start')) : '';
     if (data.has('slot')) f.slot = String(data.get('slot'));
   }
 
@@ -3141,11 +3493,17 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       return;
     }
     const form = event.target.form;
-    if (form?.dataset.form === 'schedule' && ['date', 'plan', 'hours', 'players'].includes(event.target.name)) {
+    if (form?.dataset.form === 'schedule' && event.target.name === 'box') {
+      active.box = event.target.value;
+      document.getElementById('slot-next').disabled = false;
+    }
+    if (form?.dataset.form === 'schedule' && ['date', 'plan', 'hours', 'start', 'players'].includes(event.target.name)) {
       readSchedule(form);
       if (event.target.name !== 'players') {
         active.slots = null;
         active.slot = '';
+        active.availableBoxes = null;
+        active.box = '';
       }
       render();
       mount.querySelector('[name="' + event.target.name + '"]')?.focus({ preventScroll: true });
@@ -3166,6 +3524,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     if (control.type === 'checkbox') message = 'Revisa el resumen y marca la casilla para continuar.';
     if (control.type === 'number') message = 'Revisa que la cantidad esté dentro del rango mostrado.';
     if (control.type === 'date') message = 'Elige una fecha válida para el turno.';
+    if (control.name.startsWith('dni-')) message = 'Ingresa un DNI de 8 dígitos para cada jugador.';
     status(message, true);
   }, true);
 
@@ -3176,6 +3535,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     event.preventDefault();
     const input = Object.fromEntries(new FormData(form));
     const submitter = event.submitter?.value;
+    if (action === 'schedule' && active && usesBoxPicker(active) && !form.reportValidity()) return;
     run(async () => {
       if (action === 'login') return switchSession(await api.send(action, input));
       if (action === 'register') {
@@ -3217,6 +3577,25 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       const f = active;
       if (action === 'schedule') {
         readSchedule(form);
+        if (usesBoxPicker(f)) {
+          const key = slotKey(f);
+          const selected = f.box;
+          const boxes = await freeBoxesFor(f);
+          if (active !== f || slotKey(f) !== key) return;
+          setFreeBoxes(f, boxes);
+          if (submitter !== 'next' || !f.box) {
+            render();
+            document.getElementById('slot-map-heading').focus({ preventScroll: true });
+            if (submitter === 'next') throw new Error(selected
+              ? 'Ese box ya está ocupado para el horario elegido. Selecciona otro box.' : 'Selecciona un box disponible.');
+            return;
+          }
+          await refresh();
+          if (active !== f || slotKey(f) !== key || f.box !== selected) return;
+          f.items = fitStock(f.items);
+          f.step = 2;
+          return render(true);
+        }
         if (submitter !== 'next') {
           const slot = form.elements.slot;
           if (slot && !slot.value) slot.required = false;
@@ -3245,6 +3624,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           f.step = 2;
         }
       }
+      if (action === 'attendees') {
+        f.attendees = readAttendees(f, new FormData(form));
+        f.attendees = domain.attendeeValues(f.attendees, f.players);
+        f.step = 3;
+      }
       if (action === 'snacks' || action === 'order-items') {
         f.items = readItems(form);
         const lines = currentBasket(f.items);
@@ -3259,15 +3643,15 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         const booking = action === 'confirm-booking';
         const result = await api.send(booking ? 'book' : 'order', {
           requestId: f.requestId, date: f.date, plan: f.plan, hours: f.hours, start: f.start, box: f.box,
-          players: f.players, email: f.email, bookingId: f.bookingId, items: f.items, method: f.method,
+          players: f.players, attendees: f.attendees, email: f.email, bookingId: f.bookingId, items: f.items, method: f.method,
         });
         if (booking) {
           document.dispatchEvent(new Event('cyberbox:booking'));
           tab = 'bookings';
           filterDate = result.booking.date;
           noticeMood = 'excited';
-          notice = 'Reserva ' + result.booking.code + ' confirmada. ' + paymentNames[result.booking.payment.status] +
-            (result.order ? '. Pedido ' + result.order.code + ' enviado a confitería.' : '.');
+          notice = 'Reserva ' + result.booking.code + ' confirmada. ' + paymentNames[result.booking.payment.status] + '.';
+          if (result.order && editor()) notice += ' Pedido ' + result.order.code + ' enviado a confitería.';
         } else {
           if (!editor()) tab = 'orders';
           noticeMood = 'happy';
@@ -3370,21 +3754,27 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           notice = 'Cobro registrado.';
           await refresh();
           break;
-        case 'order-next':
-          await api.send(action, { id, status: next[dashboard.orders.find(o => o.id === id).status] });
-          notice = 'Pedido actualizado.';
+        case 'order-next': {
+          const updated = await api.send(action, { id, status: next[dashboard.orders.find(o => o.id === id).status] });
+          const delivery = readyNoticeLabels[updated.readyNotice?.status];
+          notice = updated.status === 'ready' ? 'Pedido listo.' + (delivery ? ' ' + delivery + '.' : '') : 'Pedido actualizado.';
           await refresh();
           break;
+        }
+        case 'print-orders':
+          return printOrderHistory();
         case 'close':
           active = null;
           break;
         case 'back':
-          if (active.step === 3) {
+          if (active.kind === 'booking' && active.step === 4 || active.kind === 'order' && active.step === 2) {
             const method = mount.querySelector('input[name="method"]:checked');
             if (method) active.method = method.value;
-          } else if (active.kind === 'booking' && active.step === 2) {
+          } else if (active.kind === 'booking' && active.step === 3) {
             const items = readItems(mount.querySelector('[data-form="snacks"]'));
             try { currentBasket(items); active.items = items; } catch {}
+          } else if (active.kind === 'booking' && active.step === 2) {
+            active.attendees = readAttendees(active, new FormData(mount.querySelector('[data-form="attendees"]')));
           }
           active.step -= 1;
           break;
@@ -3420,6 +3810,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
   setInterval(paintBoxes, 1000);
   setInterval(pollBoxes, 5000);
+  setInterval(pollSlot, 5000);
 
   setInterval(async () => {
     if (!session.user || active || busy || (tab === 'verify-qr' && editor()) || mount.contains(document.activeElement) && document.activeElement.matches('input,select,button,textarea,a')) return;

@@ -1,0 +1,25 @@
+{
+  "name": "cyberbox",
+  "version": "4.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "demo": "node --env-file-if-exists=.env server.js --demo",
+    "staff:create": "node --env-file-if-exists=.env server.js crear-personal",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate-sqlite.js",
+    "build:receipt": "node scripts/build-receipt.js"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.1",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
+    "pdf-lib": "1.17.1",
+    "qrcode": "1.5.4"
+  }
+}

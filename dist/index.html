@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d20">
+  <meta name="description" content="CyberBox: boxes privados con PlayStation 5 para jugar con tu grupo en La Molina, Lima.">
+  <title>CyberBox · Tu squad, tu espacio</title>
+  <link rel="icon" href="assets/cyberbox-icon.png?v=7">
+  <link rel="manifest" href="manifest.webmanifest?v=7">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CyberBox">
+  <link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="portal.css?v=11">
+  <script src="app.js?v=11" defer></script>
+  <script src="domain.js?v=11" defer></script>
+  <script src="transport.js?v=9" defer></script>
+  <script src="chat.js?v=11" defer></script>
+  <script src="receipt-tools.js?v=9" defer></script>
+  <script src="receipt.js?v=9" defer></script>
+  <script src="portal.js?v=11" defer></script>
+  <script src="install.js" defer></script>
+</head>
+<body>
+  <a class="skip" id="skip-link" href="#contenido">Saltar al contenido</a>
+  <div id="public-site">
+  <header class="sitehead">
+    <div class="wrap nav">
+      <a class="brand" href="#inicio" aria-label="CyberBox, inicio">
+        <img src="assets/cyberbox-logo.png?v=7" width="42" height="42" alt="">
+        <span>Cyber<b>Box</b></span>
+      </a>
+      <nav id="navlinks" class="navlinks" aria-label="Navegación principal">
+        <a href="#experiencia">Experiencia</a>
+        <a href="#tarifas">Tarifas</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#ubicacion">Ubicación</a>
+        <a href="#faq">Ayuda</a>
+        <a href="#instalar">Instalar app</a>
+      </nav>
+      <a class="btn small nav-book" href="#reservar">Mi cuenta</a>
+      <button class="menu" id="menu" type="button" aria-label="Abrir menú" aria-controls="navlinks" aria-expanded="false">☰</button>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+    <section class="hero" id="inicio" aria-labelledby="titulo">
+      <picture class="hero-media">
+        <source media="(max-width: 680px)" srcset="assets/gaming-with-friends-small.webp">
+        <img src="assets/gaming-with-friends.webp" width="1536" height="1024" alt="" fetchpriority="high">
+      </picture>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Gaming lounge · La Molina, Lima</p>
+          <h1 id="titulo">Tu squad.<br>Tu espacio.<br><span>Tu partida.</span></h1>
+          <p class="lead">Junta a tus amigos y jueguen en su propio box con PlayStation 5. Elijan la hora y dividan el costo entre todos.</p>
+          <div class="actions">
+            <a class="btn" href="#reservar">Reserva tu box</a>
+            <a class="btn outline" href="#trailer">Ver tráiler</a>
+          </div>
+        </div>
+        <div class="hero-rate">
+          <span class="rate-caption">Tarifa valle</span>
+          <strong>Desde S/20</strong>
+          <span>por box / hora</span>
+          <span class="rate-split">S/5 c/u entre cuatro</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="features-line">
+      <ul class="wrap feature-strip" aria-label="Lo que incluye tu visita">
+        <li>PlayStation 5</li>
+        <li>Boxes privados</li>
+        <li>Hasta 4 jugadores</li>
+        <li>Limpieza entre sesiones</li>
+      </ul>
+    </div>
+
+    <section class="section trailer-section" id="trailer" aria-labelledby="trailer-titulo">
+      <div class="wrap trailer-grid">
+        <div class="trailer-copy">
+          <p class="eyebrow">Tráiler de CyberBox</p>
+          <h2 id="trailer-titulo">Tu próxima partida.</h2>
+          <p>En 25 segundos, nuestro robot te muestra cómo elegir un box, reservar un horario y sumar snacks para jugar con tus amigos.</p>
+        </div>
+        <video class="trailer-video" controls playsinline preload="none" width="540" height="960"
+          poster="assets/cyberbox-trailer-poster.webp" aria-label="Tráiler de CyberBox">
+          <source src="assets/cyberbox-trailer.mp4" type="video/mp4">
+          Tu navegador no puede reproducir este video.
+        </video>
+      </div>
+    </section>
+
+    <section class="section" id="experiencia" aria-labelledby="experiencia-titulo">
+      <div class="wrap">
+        <div class="section-head">
+          <div><p class="eyebrow">La experiencia CyberBox</p><h2 id="experiencia-titulo">Hecho para compartir.</h2></div>
+          <p>Una sala para tu grupo, algo para picar entre partidas y un lugar para reunirte con tus amigos.</p>
+        </div>
+        <div class="experience-grid">
+          <article class="experience-card experience-box">
+            <img src="assets/gaming-lounge-small.webp" alt="Box con sofá, pantalla de un planeta violeta y una PS5 con dos mandos" width="1000" height="750" loading="lazy">
+            <div class="experience-copy"><h3>Tu propio box</h3><p>PS5, mandos, pantalla grande y sofá para hasta cuatro jugadores.</p></div>
+          </article>
+          <article class="experience-card">
+            <img src="assets/snacks.webp" alt="Mostrador con canchita, nachos, dulces y bebidas frías" width="720" height="960" loading="lazy">
+            <div class="experience-copy"><h3>Snacks y bebidas</h3><p>Piqueos, dulces y bebidas para compartir entre partidas.</p></div>
+          </article>
+          <article class="experience-card">
+            <img src="assets/social.webp" alt="Cuatro amigos juegan y celebran juntos en un box con luces violetas" width="720" height="960" loading="lazy">
+            <div class="experience-copy"><h3>Juega en equipo</h3><p>Jueguen en equipo o armen su propio torneo entre amigos.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="tarifas" aria-labelledby="tarifas-titulo">
+      <div class="wrap">
+        <div class="section-head">
+          <div><p class="eyebrow">Tarifas por box</p><h2 id="tarifas-titulo">Un precio para todo tu squad.</h2></div>
+          <p>Elige el tiempo que quieras jugar. El precio es por el box y lo pueden dividir entre hasta cuatro personas.</p>
+        </div>
+        <div class="cards">
+          <article class="card price-card">
+            <p class="tag">Horario valle</p><h3>Cyber Saver</h3>
+            <p class="price">S/20 <small>/ hora</small></p>
+            <p>S/5 por persona si son cuatro.</p>
+            <ul><li>Lunes a jueves, 10:00–15:00</li><li>Box privado con PS5</li></ul>
+            <button class="btn outline choose-plan" type="button" data-plan="valle">Elegir Cyber Saver</button>
+          </article>
+          <article class="card price-card">
+            <p class="tag">Tarifa regular</p><h3>Cyber Classic</h3>
+            <p class="price">S/30 <small>/ hora</small></p>
+            <p>S/7,50 por persona si son cuatro.</p>
+            <ul><li>Horario de 10:00 a 22:00</li><li>Box privado con PS5</li></ul>
+            <button class="btn outline choose-plan" type="button" data-plan="base">Elegir Cyber Classic</button>
+          </article>
+          <article class="card price-card highlight">
+            <p class="tag">Paquete grupal</p><h3>Squad Pack</h3>
+            <p class="price">S/80 <small>/ 3 horas</small></p>
+            <p><strong class="group-price">S/20 por persona</strong> si son cuatro.</p>
+            <ul><li>3 horas consecutivas</li><li>S/10 de ahorro frente a 3 horas regulares</li></ul>
+            <button class="btn choose-plan" type="button" data-plan="pack">Elegir Squad Pack</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="como-funciona" aria-labelledby="pasos-titulo">
+      <div class="wrap">
+        <div class="section-head"><div><h2 id="pasos-titulo">Organiza la partida con tus amigos.</h2></div></div>
+        <ol class="how-grid">
+          <li><h3>Inicia sesión y elige turno</h3><p>Crea tu cuenta, indica cuántos van a jugar y elige un box disponible.</p></li>
+          <li><h3>Añade algo para compartir</h3><p>Elige snacks y bebidas para que confitería reciba el pedido junto con la reserva.</p></li>
+          <li><h3>Revisa el pago y confirma</h3><p>Comprueba el total y el costo por persona. La reserva confirmada aparece en recepción.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section alt booking-section" id="reservar" aria-labelledby="reserva-titulo">
+      <div class="wrap">
+        <div class="section-head">
+          <div><p class="eyebrow">Tu próxima partida</p><h2 id="reserva-titulo">Reserva y pedidos.</h2></div>
+          <p>Entra a tu cuenta para reservar un box, pedir snacks o revisar el estado de tu visita.</p>
+        </div>
+        <div id="sign-in-host">
+          <div class="card portal" id="portal">
+            <p role="status">Cargando el acceso a CyberBox…</p>
+            <noscript><p>Activa JavaScript para iniciar sesión, reservar y pedir snacks.</p></noscript>
+          </div>
+        </div>
+        <div class="card portal-resume" id="resume-panel" hidden>
+          <p>Tu sesión está activa.</p>
+          <a class="btn" href="#panel">Abrir mi panel</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="ubicacion" aria-labelledby="ubicacion-titulo">
+      <div class="wrap location">
+        <div>
+          <p class="eyebrow">Lima, Perú</p><h2 id="ubicacion-titulo">Nos vemos en La Molina.</h2>
+          <p>La zona propuesta está entre la Av. La Fontana y la Av. Javier Prado Este, cerca de la USIL y la Universidad Nacional Agraria La Molina.</p>
+        </div>
+        <div class="mapart">
+          <div class="mapmark"><img src="assets/cyberbox-icon.png?v=7" alt="" width="38" height="38"><strong>La Molina</strong><span>Zona referencial</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="faq" aria-labelledby="faq-titulo">
+      <div class="wrap faq">
+        <div><p class="eyebrow">Antes de tu partida</p><h2 id="faq-titulo">Preguntas frecuentes.</h2></div>
+        <div class="faq-list">
+          <details><summary>¿La tarifa es por persona o por box?</summary><p>Por box. Puedes dividir el costo entre hasta cuatro jugadores.</p></details>
+          <details><summary>¿Qué incluye el box?</summary><p>Una PlayStation 5, pantalla grande, mandos, sofá y un espacio privado. Los snacks y bebidas son opcionales.</p></details>
+          <details><summary>¿Cuántas personas pueden jugar?</summary><p>Hasta cuatro personas por box. Si son más, la propuesta contempla reservar varios boxes cuando haya disponibilidad.</p></details>
+          <details><summary>¿Puedo reservar por WhatsApp?</summary><p>Inicia sesión para reservar en CyberBox. Una vez confirmado el turno, puedes compartir el resumen con tu grupo por WhatsApp.</p></details>
+          <details><summary>¿El local ya está abierto?</summary><p>El sitio presenta cómo se vería CyberBox en funcionamiento. La ubicación es referencial y las reservas son de demostración.</p></details>
+          <details><summary>¿Cuándo se cobra la reserva?</summary><p>Con pago en recepción, el importe queda pendiente hasta que el personal registra el cobro. El pago en línea está disponible como simulación.</p></details>
+          <details><summary>¿Quién ve los datos de mi cuenta?</summary><p>Recepción usa tu nombre, apellido, ID y correo para localizar tus reservas. El panel muestra solo los últimos cuatro dígitos del DNI de cada jugador. Confitería ve tu nombre, apellido, ID y los artículos del pedido. Usa datos ficticios en la demo, que guarda los datos en el navegador.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalar" class="install-section" aria-labelledby="install-titulo">
+      <div class="wrap install-grid">
+        <img src="assets/app-icon-192.png?v=7" alt="" width="70" height="70" loading="lazy">
+        <div><h2 id="install-titulo">CyberBox en tu móvil.</h2><p>Abre la app desde la pantalla de inicio de tu Android o iPhone.</p></div>
+        <button class="btn outline" id="install-open" type="button">Cómo instalar</button>
+      </div>
+    </section>
+
+    <section class="section" id="validacion" aria-labelledby="validacion-titulo">
+      <div class="wrap">
+        <details class="feedback-section">
+          <summary><h2 id="validacion-titulo">Opina sobre el prototipo</h2></summary>
+          <div class="feedback">
+            <form id="feedbackform" class="card">
+              <h3>¿Cómo fue tu experiencia?</h3>
+              <div class="field">
+                <label for="rating">Facilidad de la reserva</label>
+                <select id="rating" required><option value="">Selecciona una opción</option><option value="5">5 — Muy fácil</option><option value="4">4 — Fácil</option><option value="3">3 — Regular</option><option value="2">2 — Difícil</option><option value="1">1 — Muy difícil</option></select>
+              </div>
+              <div class="field">
+                <label for="interest">¿Te interesaría visitar CyberBox?</label>
+                <select id="interest" required><option value="">Selecciona una opción</option><option>Muy interesado/a</option><option>Interesado/a</option><option>Indiferente</option><option>Poco interesado/a</option><option>Nada interesado/a</option></select>
+              </div>
+              <div class="field"><label for="comment">¿Qué mejorarías? (opcional)</label><textarea id="comment" rows="3" maxlength="300" placeholder="Evita incluir datos personales."></textarea></div>
+              <button class="btn" type="submit">Guardar opinión de prueba</button>
+              <p class="status mascot-status" id="feedbackstatus" role="status"></p>
+            </form>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="#inicio" aria-label="CyberBox, volver al inicio"><img src="assets/cyberbox-logo.png?v=7" width="42" height="42" alt=""><span>Cyber<b>Box</b></span></a>
+          <p>Gaming lounge · La Molina, Lima</p>
+        </div>
+        <nav class="footerlinks" aria-label="Navegación del pie"><a href="#tarifas">Tarifas</a><a href="#reservar">Reservar</a><a href="#validacion">Validación</a><a href="#faq">Ayuda y privacidad</a></nav>
+      </div>
+      <p class="footend">© 2026 CyberBox</p>
+    </div>
+  </footer>
+  </div>
+
+  <div class="portal-page" id="panel" hidden>
+    <header class="portal-page-header">
+      <div class="wrap portal-page-bar">
+        <a class="brand" href="#inicio" aria-label="CyberBox, sitio principal">
+          <img src="assets/cyberbox-logo.png?v=7" width="42" height="42" alt="">
+          <span>Cyber<b>Box</b></span>
+        </a>
+        <a class="btn small outline" id="return-site" href="#inicio">Volver al sitio</a>
+      </div>
+    </header>
+    <main class="wrap portal-page-content" id="panel-content" aria-label="Panel de CyberBox" tabindex="-1"></main>
+  </div>
+
+  <dialog id="install-dialog" aria-labelledby="install-dialog-title">
+    <form method="dialog"><button class="dialog-x" type="submit" aria-label="Cerrar guía de instalación">×</button></form>
+    <h2 id="install-dialog-title">Instala CyberBox</h2>
+    <p>Agrega CyberBox a la pantalla de inicio desde tu navegador.</p>
+    <h3>Android · Chrome</h3>
+    <ol><li>Abre CyberBox en Chrome.</li><li>En el menú ⋮, toca <strong>Instalar aplicación</strong> o <strong>Añadir a la pantalla de inicio</strong>.</li></ol>
+    <h3>iPhone o iPad · Safari</h3>
+    <ol><li>Abre CyberBox en Safari y toca <strong>Compartir</strong>.</li><li>Elige <strong>Añadir a pantalla de inicio</strong>, activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li></ol>
+    <button class="btn" id="install-native" type="button" hidden>Instalar ahora</button>
+    <p class="status" id="install-status" role="status"></p>
+  </dialog>
+
+  <section class="chat" id="chat-panel" aria-labelledby="chat-title" hidden>
+    <header class="chat-head">
+      <img class="chat-logo" src="assets/cyberbox-logo.png?v=7" width="38" height="38" alt="">
+      <span class="chat-mascot" aria-hidden="true"></span>
+      <div><h2 id="chat-title">Chat CyberBox</h2><p id="chat-mode">Asistente virtual</p></div>
+      <button class="chat-close" id="chat-close" type="button" aria-label="Cerrar el chat">×</button>
+    </header>
+    <div class="chat-log" id="chat-log" role="log" aria-label="Conversación">
+      <p class="chat-message bot">¡Hola! Puedo ayudarte con tarifas, horarios, boxes y reservas de prueba. ¿Qué quieres saber?</p>
+    </div>
+    <div class="chat-topics" id="chat-topics" aria-label="Preguntas sugeridas">
+      <button type="button" data-topic="tarifas">Tarifas</button>
+      <button type="button" data-topic="reserva">Reservar</button>
+      <button type="button" data-topic="capacidad">Ir con amigos</button>
+    </div>
+    <p class="chat-privacy" id="chat-privacy" hidden>La IA de OpenAI recibe tus preguntas generales. Evita escribir datos personales.</p>
+    <form class="chat-form" id="chat-form">
+      <label class="visually-hidden" for="chat-input">Tu pregunta</label>
+      <input id="chat-input" type="text" placeholder="Escribe tu pregunta" autocomplete="off" maxlength="240" required>
+      <button class="btn small" type="submit">Enviar</button>
+    </form>
+  </section>
+  <button class="chat-toggle" id="chat-toggle" type="button" aria-controls="chat-panel" aria-expanded="false" hidden><span class="chat-symbol" aria-hidden="true"></span> Chat</button>
+</body>
+</html>

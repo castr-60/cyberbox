@@ -1,0 +1,1467 @@
+(() => {
+  'use strict';
+
+  const mount = document.getElementById('portal');
+  const site = document.getElementById('public-site');
+  const panelPage = document.getElementById('panel');
+  const panelHost = document.getElementById('panel-content');
+  const signInHost = document.getElementById('sign-in-host');
+  const resumePanel = document.getElementById('resume-panel');
+  const skip = document.getElementById('skip-link');
+  const accountLinks = site.querySelectorAll('a[href="#reservar"]');
+  const siteTitle = document.title;
+  const domain = window.CyberDomain;
+  const api = window.CyberTransport;
+  const money = value => 'S/ ' + (value / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const hour = value => String(value).padStart(2, '0') + ':00';
+  const dateText = date => new Intl.DateTimeFormat('es-PE', {
+    dateStyle: 'medium', timeZone: 'UTC',
+  }).format(new Date(date + 'T12:00:00Z'));
+  const encode = value => String(value ?? '').replace(/[&<>"']/g, s =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+  const phaseNames = {
+    received: 'Recibido', preparing: 'Preparando', ready: 'Listo para recoger',
+    delivered: 'Entregado', cancelled: 'Anulado',
+  };
+  const next = { received: 'preparing', preparing: 'ready', ready: 'delivered' };
+  const readyNoticeLabels = {
+    pending: 'Aviso por correo pendiente', sent: 'Aviso enviado al correo registrado',
+    simulated: 'Aviso por correo simulado', unavailable: 'Aviso sin correo verificado', failed: 'No se pudo enviar el aviso',
+  };
+  const paymentNames = {
+    pending: 'Pendiente en recepción', simulated: 'Pago simulado', recorded: 'Cobro registrado', void: 'Cobro anulado',
+  };
+  const roleNames = domain.roles;
+  const editor = () => ['admin', 'reception'].includes(session.user?.role);
+  const maxOrderQuantity = domain.maxPerProduct;
+  const requestId = () => crypto.randomUUID?.() ||
+    Array.from(crypto.getRandomValues(new Uint8Array(20)), n => n.toString(16).padStart(2, '0')).join('');
+  let session = { user: null, accounts: [] };
+  let sessionReady = false;
+  let dashboard = { bookings: [], orders: [], products: [] };
+  let verification = null;
+  let liveBoxes = null;
+  let boxStatusAt = 0;
+  let boxPolling = false;
+  let boxOffline = false;
+  let slotPolling = false;
+  let qrResult = null;
+  let scanner = null;
+  let cameraOpening = false;
+  let mode = 'login';
+  let tab = 'bookings';
+  let active = null;
+  let pendingPlan = 'base';
+  let filterDate = '';
+  let notice = '';
+  let noticeMood = '';
+  let busy = false;
+
+  const opt = (value, label, selected) =>
+    '<option value="' + encode(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + encode(label) + '</option>';
+  const button = (action, label, className = 'outline', id = '') =>
+    '<button type="button" class="btn small ' + className + '" data-do="' + action + '" data-id="' + encode(id) + '">' + encode(label) + '</button>';
+  const submit = (label, value = '') =>
+    '<button class="btn" type="submit" value="' + value + '"' + (value === 'consult' ? ' formnovalidate' : '') + '>' + encode(label) + '</button>';
+  const field = (label, input) => '<label class="field"><span>' + label + '</span>' + input + '</label>';
+  const badge = (status, label) => '<span class="portal-badge ' + status + '">' + encode(label) + '</span>';
+
+  function status(message, error = false, mood = '') {
+    const output = document.getElementById('portal-status');
+    if (!output) return;
+    output.textContent = message;
+    output.classList.toggle('error', error);
+    if (message && (error || mood)) output.dataset.mood = error ? 'thoughtful' : mood;
+    else delete output.dataset.mood;
+  }
+
+  function loginContent() {
+    const register = mode === 'register';
+    const demo = session.mode?.startsWith('demo');
+    if (mode === 'verify' && verification) return `
+      <div class="portal-login">
+        <div class="portal-intro"><h3>Verifica tu correo</h3>
+          <p>Los códigos vencen a los 10 minutos.</p>
+          ${verification.demoCode ? '<p class="portal-note">Código de demostración · <strong data-demo-code>'
+            + encode(verification.demoCode) + '</strong></p>' : '<p>Enviamos un código a ' + encode(verification.email) + '.</p>'}
+        </div>
+        <form class="portal-form" data-form="verify-registration">
+          ${field('Código de 6 dígitos', '<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required>')}
+          <div class="portal-actions">${submit('Verificar correo')}${button('register-mode', 'Volver al registro')}</div>
+        </form>
+      </div>`;
+    const actions = [
+      button('login-mode', 'Iniciar sesión', register ? 'outline' : ''),
+      button('register-mode', 'Crear cuenta de cliente', register ? '' : 'outline'),
+    ].join('');
+    const credentials = session.accounts.length ? `
+      <details class="demo-access">
+        <summary>Ver accesos de demostración</summary>
+        <div class="demo-grid">
+          ${session.accounts.map(a => `<div><strong>${roleNames[a.role]}</strong><code>${encode(a.email)}</code>
+            <code>${encode(a.password)}</code>${button('fill', 'Usar este acceso', 'outline', a.id)}</div>`).join('')}
+        </div>
+      </details>` : '';
+    return `
+      <div class="portal-login">
+        <div class="portal-intro">
+          <h3>Tu cuenta de CyberBox</h3>
+          <p>Inicia sesión para elegir un turno para tu grupo, revisar el importe y enviar pedidos a confitería.</p>
+          <p>El personal inicia sesión con la cuenta de su puesto.</p>
+          ${demo ? '<p class="portal-note">' + (session.mode === 'demo-local'
+            ? 'Demo local. Usa datos ficticios. Los cambios se comparten en este navegador al cambiar de cuenta.'
+            : 'Demo con servidor. Usa datos ficticios. Las reservas y pedidos se comparten entre las cuentas de prueba.') + '</p>' : ''}
+        </div>
+        <div class="portal-login-form">
+          <div class="portal-tabs">${actions}</div>
+          <form data-form="${register ? 'register' : 'login'}" class="portal-form">
+            ${register ? identificationFields() : ''}
+            ${field('Correo', '<input name="email" type="email" autocomplete="username" maxlength="180" required>')}
+            ${field('Contraseña', '<input name="password" type="password" autocomplete="' + (register ? 'new-password' : 'current-password') + '" maxlength="128" ' + (register ? 'minlength="10" ' : '') + 'required>')}
+            ${register ? '<p class="micro">Usa Gmail, Hotmail, Outlook o Yahoo y una contraseña de al menos 10 caracteres.</p>' : ''}
+            ${submit(register ? 'Solicitar código' : 'Entrar a CyberBox')}
+          </form>
+        </div>
+      </div>${credentials}`;
+  }
+
+  function stepList(step) {
+    return '<ol class="portal-steps" aria-label="Pasos de la reserva">' +
+      ['Turno', 'Jugadores', 'Snacks', 'Pago y confirmación'].map((label, index) =>
+        '<li' + (index + 1 === step ? ' aria-current="step"' : '') + '>' + encode(label) + '</li>').join('') + '</ol>';
+  }
+
+  function options(slots, choice) {
+    return slots.flatMap(slot => slot.boxes.map(box =>
+      opt(slot.start + '|' + box, hour(slot.start) + ' · ' + box, choice))).join('');
+  }
+
+  const usesBoxPicker = f => f.kind === 'booking' && session.user?.role === 'client';
+  const slotKey = f => [f.date, f.plan, f.hours, f.start].join('|');
+
+  function startOptions(f, clock) {
+    const first = f.date === clock.date ? Math.max(domain.opensAt, Math.floor(clock.minutes / 60) + 1) : domain.opensAt;
+    const last = domain.lastStart(f.plan, f.hours);
+    const starts = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
+    return opt('', starts.length ? 'Elige una hora' : 'Elige otra fecha', f.start) +
+      starts.map(value => opt(value, hour(value), f.start)).join('');
+  }
+
+  function boxFloor(boxes, renderBox) {
+    return `<div class="box-floor">
+      <div class="box-wing" role="group" aria-label="Zona A"><p class="box-zone">Zona A</p>
+        <div class="live-box-grid">${boxes.slice(0, 10).map(renderBox).join('')}</div>
+      </div>
+      <span class="box-aisle" aria-hidden="true">Pasillo</span>
+      <div class="box-wing" role="group" aria-label="Zona B"><p class="box-zone">Zona B</p>
+        <div class="live-box-grid">${boxes.slice(10).map(renderBox).join('')}</div>
+      </div>
+    </div>
+    <p class="box-entrance">Entrada y recepción <span>Plano esquemático</span></p>`;
+  }
+
+  function boxPicker(f) {
+    const legend = '<div class="live-box-legend"><span class="free">Disponible</span>' +
+      '<span class="occupied">Ocupado</span><span class="selected">Seleccionado</span></div>';
+    return `<fieldset class="live-box-map slot-map" aria-describedby="slot-map-note slot-map-status">
+      <legend id="slot-map-heading" tabindex="-1">Elige tu box</legend>
+      <div class="live-box-heading">
+        <p id="slot-map-note">${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)} · ${domain.plans[f.plan].name}</p>
+        ${legend}
+      </div>
+      ${boxFloor(domain.boxes, box => {
+          const available = f.availableBoxes.includes(box);
+          return `<label class="slot-box">
+            <input type="radio" name="box" value="${encode(box)}" ${available ? '' : 'disabled'} ${f.box === box && available ? 'checked' : ''}>
+            <span class="live-box ${available ? 'free' : 'occupied'}">
+              <strong>${encode(box)}</strong>
+              <span class="slot-box-base">${available ? 'Disponible' : 'Ocupado'}</span>
+              <span class="slot-box-selected" aria-hidden="true">Seleccionado</span>
+            </span>
+          </label>`;
+      })}
+      <p class="micro" id="slot-map-status" role="status">${f.availableBoxes.length ? '' : 'No quedan boxes para ese horario. Elige otra hora o fecha.'}</p>
+    </fieldset>`;
+  }
+
+  function scheduleForm(f) {
+    const booking = f.kind === 'move' ? dashboard.bookings.find(b => b.id === f.id) : null;
+    const picker = usesBoxPicker(f);
+    const clock = domain.limaClock();
+    const date = field('Fecha (hora de Lima)', '<input type="date" required name="date" min="' + clock.date + '" value="' + encode(f.date) + '">');
+    const planSelect = field('Plan', '<select name="plan">' + Object.entries(domain.plans).map(([id, plan]) => opt(id, plan.name + ' · ' + money(plan.fixed || plan.hourly) + (plan.fixed ? ' / 3 h' : ' / h'), f.plan)).join('') + '</select>');
+    const duration = field('Duración', '<select name="hours">' + (f.plan === 'pack' ? [3] : [1, 2, 3]).map(value =>
+      opt(value, value + (value === 1 ? ' hora' : ' horas'), f.hours)).join('') + '</select>');
+    const players = field('Jugadores', '<select name="players">' + [1, 2, 3, 4].map(n => opt(n, n, f.players)).join('') + '</select>');
+    const time = picker ? field('Hora de inicio', '<select name="start" required>' + startOptions(f, clock) + '</select>') : '';
+    const fields = booking ? date : planSelect + date + duration + time + players;
+    const found = picker ? (f.availableBoxes && boxPicker(f)) : f.slots && (f.slots.length
+      ? field('Hora de inicio y box', '<select name="slot" required>' + opt('', 'Elige un horario y box', f.slot) + options(f.slots, f.slot) + '</select>')
+      : '<p class="portal-note">No hay boxes libres para la fecha y duración elegidas. Prueba otro día u otra duración.</p>');
+    return `
+      <h3 tabindex="-1">${booking ? 'Cambiar turno ' + encode(booking.code) : 'Elige el turno para tu grupo'}</h3>
+      <p>${booking ? 'Se conservan la tarifa, la duración y los snacks de la reserva.' :
+        picker ? 'Elige un plan, fecha y hora. Al consultar, podrás elegir un box en el mapa.' : 'Selecciona fecha, plan y duración para consultar los boxes disponibles.'}</p>
+      <form class="portal-form" data-form="schedule">
+        ${editor() && !booking
+          ? field('Correo o ID del cliente registrado', '<input name="email" type="text" value="' + encode(f.email) + '" required>')
+          : ''}
+        <div class="portal-fields">${fields}</div>
+        <div class="portal-actions">${submit(picker ? 'Consultar disponibilidad' : 'Consultar horarios', 'consult')}</div>
+        ${found || ''}
+        <div class="portal-actions">
+          ${picker ? (f.availableBoxes?.length ? '<button class="btn" type="submit" value="next" id="slot-next"' +
+            (f.box ? '' : ' disabled') + '>Continuar a jugadores</button>' : '') :
+            (f.slots?.length ? submit(booking ? 'Guardar cambio de turno' : 'Continuar a jugadores', 'next') : '')}
+          ${button('close', 'Volver al panel')}
+        </div>
+      </form>`;
+  }
+
+  function menuFields(items) {
+    if (!dashboard.products.length) return '<p class="portal-note">Confitería aún no tiene productos.</p>';
+    return '<div class="portal-menu">' + dashboard.products.map(item => `
+      <label class="field">
+        <span><strong>${encode(item.name)}</strong> <small>${money(item.price)} c/u · ${item.stock ? item.stock + ' disponibles' : 'Agotado'}</small></span>
+        <input type="number" min="0" max="${Math.min(maxOrderQuantity, item.stock)}" step="1" name="${encode(item.id)}"
+          ${item.stock ? 'required' : 'disabled'} value="${item.stock ? Number(items[item.id] || 0) : 0}">
+      </label>`).join('') + '</div>';
+  }
+
+  function currentBasket(items) {
+    return domain.basket(items, dashboard.products);
+  }
+
+  function fitStock(items) {
+    return Object.fromEntries(dashboard.products.map(item =>
+      [item.id, Math.min(items[item.id] || 0, item.stock, maxOrderQuantity)]));
+  }
+
+  function paymentFields(method, hasBox) {
+    return `<fieldset class="portal-payments"><legend>Método de pago</legend>
+      <label><input type="radio" name="method" value="onsite" required ${method === 'onsite' ? 'checked' : ''}>
+        <span><strong>Pagar en recepción</strong><small>Al confirmar, ${hasBox ? 'tu turno queda reservado' : 'tu pedido se envía a confitería'} y el importe queda pendiente. El personal registra el cobro al recibir el pago.</small></span></label>
+      <label><input type="radio" name="method" value="demo" required ${method === 'demo' ? 'checked' : ''}>
+        <span><strong>Simular pago en línea</strong><small>Practica el paso de pago. No se solicita tarjeta ni se mueve dinero.</small></span></label>
+    </fieldset>`;
+  }
+
+  function breakdown(f) {
+    const lines = currentBasket(f.items);
+    const food = domain.foodTotal(lines);
+    const isBooking = f.kind === 'booking';
+    const linked = f.bookingId && dashboard.bookings.find(item => item.id === f.bookingId);
+    const rent = isBooking ? domain.boxTotal(f.plan, f.hours) : 0;
+    const costLines = lines.map(item =>
+      '<div><dt>' + item.count + ' × ' + encode(item.name) + '</dt><dd>' + money(item.price * item.count) + '</dd></div>').join('');
+    return `<aside class="portal-receipt">
+      <h4>Resumen del importe</h4>
+      ${isBooking ? `<p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + Number(f.hours))}<br>
+        ${domain.plans[f.plan].name} · ${f.players} jugadores</p>` : '<p>' + (linked ? encode(linked.code + ' · ' + linked.box) : 'Recoger en mostrador') + '</p>'}
+      <dl>
+        ${isBooking ? '<div><dt>Alquiler del box</dt><dd>' + money(rent) + '</dd></div>' : ''}
+        ${costLines}
+        ${isBooking ? '<div><dt>Subtotal de snacks</dt><dd>' + money(food) + '</dd></div>' : ''}
+        <div class="portal-total"><dt>Total</dt><dd>${money(rent + food)}</dd></div>
+      </dl>
+      ${isBooking ? '<p class="micro">Aprox. ' + money((rent + food) / Number(f.players)) + ' por persona si dividen el total.</p>' : ''}
+    </aside>`;
+  }
+
+  function bookingFlow(f) {
+    if (f.step === 1) return stepList(f.step) + scheduleForm(f);
+    if (f.step === 2) return stepList(f.step) + attendeeForm(f);
+    if (f.step === 3) return stepList(f.step) + `
+      <h3 tabindex="-1">¿Qué van a compartir?</h3>
+      <p>Los snacks son opcionales. Si añades productos, el pedido llega a confitería cuando confirmes la reserva.</p>
+      <form class="portal-form" data-form="snacks">
+        ${menuFields(f.items)}
+        <p class="micro" id="portal-food-subtotal">Subtotal de snacks · ${money(domain.foodTotal(currentBasket(f.items)))}</p>
+        <div class="portal-actions">${button('back', 'Volver a jugadores')}${submit('Revisar total y pago')}</div>
+      </form>`;
+    return stepList(f.step) + `
+      <h3 tabindex="-1">Revisa el total y confirma</h3>
+      <div class="checkout-grid">
+        <form data-form="confirm-booking" class="portal-form">
+          ${paymentFields(f.method, true)}
+          <label class="portal-check"><input type="checkbox" required><span>Revisé el box, el horario y el importe total.</span></label>
+          <div class="portal-actions">${button('back', 'Volver a snacks')}${submit('Confirmar reserva')}</div>
+          <p class="micro">Al confirmar, tu turno aparecerá en recepción. Los snacks seleccionados se enviarán a confitería.</p>
+        </form>
+        ${breakdown(f)}
+      </div>`;
+  }
+
+  function attendeeForm(f) {
+    const players = Array.from({ length: f.players }, (_, index) => {
+      const number = index + 1;
+      const person = f.attendees[index] || {};
+      return `<fieldset class="portal-player">
+        <legend>Jugador ${number}</legend>
+        <div class="portal-fields">
+          ${field('Nombres', '<input name="firstName-' + number + '" maxlength="50" value="' + encode(person.firstName) + '" required>')}
+          ${field('Apellidos', '<input name="lastName-' + number + '" maxlength="50" value="' + encode(person.lastName) + '" required>')}
+          ${field('DNI', '<input name="dni-' + number + '" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="off" value="' + encode(person.dni) + '" required>')}
+        </div>
+      </fieldset>`;
+    }).join('');
+    return `<h3 tabindex="-1">Registra a los jugadores</h3>
+      <p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)}</p>
+      <p>Completa los nombres, apellidos y DNI de 8 dígitos de cada persona.${session.mode?.startsWith('demo') ? ' Usa datos ficticios en la demo.' : ''}</p>
+      <form class="portal-form" data-form="attendees">
+        ${players}
+        <div class="portal-actions">${button('back', 'Volver al turno')}${submit('Continuar a snacks')}</div>
+      </form>`;
+  }
+
+  function readAttendees(f, data) {
+    return Array.from({ length: f.players }, (_, index) => ({
+      firstName: data.get('firstName-' + (index + 1)),
+      lastName: data.get('lastName-' + (index + 1)),
+      dni: data.get('dni-' + (index + 1)),
+    }));
+  }
+
+  function orderFlow(f) {
+    if (f.step === 2) return `
+      <h3 tabindex="-1">Revisa tu pedido</h3>
+      <div class="checkout-grid">
+        <form class="portal-form" data-form="confirm-order">
+          ${paymentFields(f.method, false)}
+          <div class="portal-actions">${button('back', 'Volver al menú')}${submit('Enviar a confitería')}</div>
+        </form>
+        ${breakdown(f)}
+      </div>`;
+    const bookings = dashboard.bookings.filter(item => item.status === 'confirmed' && item.date >= domain.limaClock().date);
+    return `
+      <h3 tabindex="-1">Pedir a confitería</h3>
+      <p>Selecciona tus productos y revisa el importe antes de enviar el pedido.</p>
+      <form class="portal-form" data-form="order-items">
+        ${editor() ? '<p class="portal-note">Pedido adicional para la reserva ' + encode(bookings.find(b => b.id === f.bookingId)?.code) + '.</p>' :
+          field('Entrega del pedido', '<select required name="bookingId">' +
+            opt('counter', 'Recoger en mostrador', f.bookingId) + bookings.map(b => opt(b.id, b.code + ' · ' + b.box + ' · ' + dateText(b.date), f.bookingId)).join('') + '</select>')}
+        ${menuFields(f.items)}
+        <p class="micro" id="portal-food-subtotal">Subtotal · ${money(domain.foodTotal(currentBasket(f.items)))}</p>
+        <div class="portal-actions">${button('close', 'Volver al panel')}${submit('Revisar pedido')}</div>
+      </form>`;
+  }
+
+  function bookingCard(booking, boxOnly = false) {
+    const cancelled = booking.status === 'cancelled';
+    const valid = !cancelled && booking.date >= domain.limaClock().date;
+    const methods = booking.payment.status === 'pending' ? button('ask-payment-booking', 'Registrar cobro', 'outline', booking.id) : '';
+    const amount = boxOnly ? booking.rent : booking.amount;
+    const costLabel = boxOnly ? 'Alquiler del box' : 'Box ' + money(booking.rent) + ' · Snacks ' + money(booking.food);
+    return `
+      <article class="portal-record">
+        <div class="portal-record-head"><h4>${booking.code} · ${booking.box}</h4>${badge(booking.status, cancelled ? 'Anulada' : 'Confirmada')}</div>
+        <p><strong>${dateText(booking.date)} · ${hour(booking.start)}–${hour(booking.start + booking.hours)}</strong></p>
+        <p>${domain.plans[booking.plan].name} · ${booking.players} jugadores</p>
+        ${booking.customer ? '<p>' + encode(customerLabel(booking.customer)) + (editor() ? ' · ' + encode(booking.customer.email) : '') + '</p>' : ''}
+        ${booking.attendees?.length ? '<details class="record-players"><summary>Ver jugadores</summary><ul class="order-lines">' +
+          booking.attendees.map(person => '<li>' + encode(person.firstName + ' ' + person.lastName) +
+            ' · DNI ••••' + encode(person.documentEnding) + '</li>').join('') + '</ul></details>' : ''}
+        <div class="record-money"><span>${costLabel}</span><strong>${money(amount)}</strong></div>
+        ${badge(booking.payment.status, paymentNames[booking.payment.status])}
+        ${button('receipt-booking', 'Descargar PDF', 'outline', booking.id)}
+        ${!editor() && !cancelled ? '<div class="portal-actions"><a class="btn small outline" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' +
+          encodeURIComponent('CyberBox · ' + booking.box + ' · ' + dateText(booking.date) + ' · ' + hour(booking.start) + '–' + hour(booking.start + booking.hours) +
+            ' · ' + booking.players + ' jugadores · ' + (boxOnly ? 'Alquiler del box ' : 'Total ') + money(amount)) + '">Compartir con mi grupo</a></div>' : ''}
+        ${editor() && !cancelled ? '<div class="portal-actions">' + (valid ? button('move', 'Cambiar turno', 'outline', booking.id) + button('order', 'Añadir pedido', 'outline', booking.id) : '') +
+          methods + button('ask-cancel', 'Anular turno', 'ghost', booking.id) + '</div>' : ''}
+      </article>`;
+  }
+
+  function orderCard(order) {
+    const allowsKitchen = ['admin', 'kitchen'].includes(session.user.role);
+    const origin = order.source === 'reception' ? 'Recepción' : 'Cliente';
+    let location = 'Recoger en mostrador';
+    if (order.place) {
+      location = allowsKitchen ? order.place.code + ' · ' + order.place.box + ' · ' + dateText(order.place.date) + ' · ' + hour(order.place.start)
+        : 'Entrega en ' + order.place.box;
+    }
+    return `
+      <article class="portal-record">
+        <div class="portal-record-head"><h4>Pedido ${order.code}</h4>${badge(order.status, phaseNames[order.status])}</div>
+        <p>${encode(location)}${allowsKitchen ? ' · ' + origin : ''}</p>
+        ${order.customer ? '<p>' + encode(customerLabel(order.customer)) + '</p>' : ''}
+        <ul class="order-lines">${order.lines.map(item => '<li>' + item.count + ' × ' + encode(item.name) + '</li>').join('')}</ul>
+        <div class="record-money"><span>${order.included ? 'Incluido en la reserva' : 'Total de pedido'}</span><strong>${money(order.amount)}</strong></div>
+        ${badge(order.payment.status, paymentNames[order.payment.status])}
+        ${order.readyNotice ? '<p class="micro">' + readyNoticeLabels[order.readyNotice] + '</p>' : ''}
+        ${!order.included && ['client', 'admin'].includes(session.user.role)
+          ? button('receipt-order', 'Descargar PDF del pedido', 'outline', order.id) : ''}
+        ${allowsKitchen ? '<div class="portal-actions">' + (next[order.status] ? button('order-next', 'Marcar ' + phaseNames[next[order.status]].toLowerCase(), '', order.id) : '') +
+          (session.user.role === 'admin' && !order.included && order.status !== 'cancelled' && order.payment.status === 'pending' ? button('ask-payment-order', 'Registrar cobro', 'outline', order.id) : '') + '</div>' : ''}
+      </article>`;
+  }
+
+  const isOpenOrder = order => !['delivered', 'cancelled'].includes(order.status);
+  const byTurn = (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.box.localeCompare(b.box, 'es', { numeric: true });
+  const byNewest = (a, b) => b.created.localeCompare(a.created);
+  const defaultTab = () => ({ admin: 'overview', kitchen: 'orders', client: 'general' }[session.user?.role] || 'bookings');
+
+  function dashboardHeader(title, description, actions = '') {
+    return `<div class="dashboard-heading">
+      <div><h3 tabindex="-1">${title}</h3><p>${description}</p></div>
+      <div class="portal-actions">${actions}${button('refresh', 'Actualizar')}</div>
+    </div>`;
+  }
+
+  function dashboardTabs(views, label) {
+    return '<nav class="portal-tabs dashboard-tabs" aria-label="' + label + '">' + views.map(([id, name]) =>
+      '<button type="button" class="btn small ' + (id === tab ? '' : 'outline') + '" aria-pressed="' + (id === tab) +
+      '" data-do="tab" data-id="' + id + '">' + name + '</button>').join('') + '</nav>';
+  }
+
+  function stats(entries) {
+    return '<dl class="portal-stats dashboard-stats">' + entries.map(([value, label]) =>
+      `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('') + '</dl>';
+  }
+
+  function records(items, renderCard, empty) {
+    return items.length ? '<div class="portal-records">' + items.map(item => renderCard(item)).join('') + '</div>'
+      : '<p class="dashboard-empty">' + empty + '</p>';
+  }
+
+  function adminDemoMetrics() {
+    if (session.user?.role !== 'admin' || !session.mode?.startsWith('demo')) return '';
+    return `<section class="card demo-metrics" id="demo-metrics" aria-labelledby="demo-metrics-heading">
+      <h4 id="demo-metrics-heading">Métricas de la demo</h4>
+      <p class="micro">Acciones registradas en este navegador.</p>
+      <div class="stat-row">
+        <div class="stat"><strong id="visits">0</strong><span>Aperturas</span></div>
+        <div class="stat"><strong id="requests">0</strong><span>Simulaciones</span></div>
+        <div class="stat"><strong id="opinions">0</strong><span>Opiniones</span></div>
+      </div>
+      <div class="portal-actions">
+        <button class="btn outline" id="export" type="button">Exportar CSV</button>
+        <button class="btn ghost" id="reset" type="button">Limpiar datos de prueba</button>
+      </div>
+      <p class="status" id="metricstatus" role="status"></p>
+    </section>`;
+  }
+
+  function adminDashboard() {
+    const clock = domain.limaClock();
+    const confirmed = dashboard.bookings.filter(booking => booking.status === 'confirmed');
+    const today = confirmed.filter(booking => booking.date === clock.date).sort(byTurn);
+    const queue = dashboard.orders.filter(isOpenOrder).sort(byNewest);
+    const pendingBookings = confirmed.filter(booking => booking.payment.status === 'pending');
+    const pendingOrders = dashboard.orders.filter(order =>
+      !order.included && order.status !== 'cancelled' && order.payment.status === 'pending');
+    const pending = [...pendingBookings, ...pendingOrders].reduce((sum, item) => sum + item.amount, 0);
+    const schedule = today.slice(0, 4).map(booking =>
+      `<li><strong>${hour(booking.start)}–${hour(booking.start + booking.hours)} · ${booking.box}</strong>
+       <span>${encode(booking.customer?.name)} · ${booking.players} jugadores</span></li>`).join('');
+    const orders = queue.slice(0, 4).map(order =>
+      `<li><strong>Pedido ${order.code}</strong><span>${phaseNames[order.status]}</span></li>`).join('');
+
+    return dashboardHeader('Panel de administración', 'Consulta los turnos, los pedidos y los importes pendientes de cobro.') +
+      stats([[today.length, 'Turnos confirmados hoy'], [queue.length, 'Pedidos por atender'], [money(pending), 'Pendiente de cobro']]) +
+      boxMap() +
+      `<div class="dashboard-summaries">
+        <section class="dashboard-summary" aria-labelledby="admin-turnos">
+          <h4 id="admin-turnos">Turnos de hoy</h4>
+          ${schedule ? '<ul class="dashboard-list">' + schedule + '</ul>' : '<p>No hay turnos confirmados para hoy.</p>'}
+          ${button('tab', 'Abrir recepción', 'outline', 'bookings')}
+        </section>
+        <section class="dashboard-summary" aria-labelledby="admin-pedidos">
+          <h4 id="admin-pedidos">Pedidos pendientes</h4>
+          ${orders ? '<ul class="dashboard-list">' + orders + '</ul>' : '<p>Confitería está al día.</p>'}
+          ${button('tab', 'Abrir confitería', 'outline', 'orders')}
+        </section>
+      </div>` + adminDemoMetrics();
+  }
+
+  function receptionDashboard() {
+    const bookings = dashboard.bookings.filter(booking => !filterDate || booking.date === filterDate).sort(byTurn);
+    const confirmed = bookings.filter(booking => booking.status === 'confirmed');
+    const schedule = new Map();
+    for (const booking of bookings) {
+      const turns = schedule.get(booking.date) || [];
+      turns.push(booking);
+      schedule.set(booking.date, turns);
+    }
+
+    return dashboardHeader('Cronograma de boxes', 'Consulta quién reservó cada turno. Desde aquí puedes hacer cambios y registrar cobros.',
+      button('booking', 'Reservar para un cliente', '')) +
+      boxMap() +
+      `<form data-form="filter-date" class="portal-filter">
+        ${field('Fecha del cronograma', '<input name="date" type="date" value="' + encode(filterDate) + '">')}
+        ${submit('Ver fecha')}${button('all-dates', 'Todas las fechas')}
+      </form>` +
+      stats([[confirmed.length, 'Turnos confirmados'],
+        [confirmed.filter(booking => booking.payment.status === 'pending').length, 'Cobros pendientes'],
+        [bookings.length - confirmed.length, 'Turnos anulados']]) +
+      ([...schedule].map(([date, turns]) => `<section class="dashboard-day">
+        <h4>${dateText(date)}</h4>${records(turns, bookingCard, '')}
+      </section>`).join('') || '<p class="dashboard-empty">No hay turnos programados para mostrar.</p>');
+  }
+
+  function customerLabel(customer) {
+    if (!customer) return '';
+    const name = customer.firstName && customer.lastName
+      ? customer.firstName + ' ' + customer.lastName : customer.name;
+    return [name, customer.customerId].filter(Boolean).join(' · ');
+  }
+
+  function identificationFields(user = {}) {
+    return field('Primer nombre', '<input name="firstName" autocomplete="given-name" maxlength="50" value="' + encode(user.firstName) + '" required>')
+      + field('Primer apellido', '<input name="lastName" autocomplete="family-name" maxlength="50" value="' + encode(user.lastName) + '" required>')
+      + field('Celular peruano', '<input name="mobile" type="tel" autocomplete="tel" maxlength="22" placeholder="9 dígitos" value="' + encode(user.mobile) + '" required>');
+  }
+
+  function profileForm() {
+    return `<h3 tabindex="-1">Completa tu identificación</h3>
+      <p>Recepción y confitería usarán tu nombre, apellido e ID para identificar tus reservas y pedidos.</p>
+      <form class="portal-form" data-form="profile">
+        <div class="portal-fields">${identificationFields(session.user)}</div>
+        <div class="portal-actions">${button('close', 'Volver al panel')}${submit('Guardar datos')}</div>
+      </form>`;
+  }
+
+  function needsProfile() {
+    return session.user?.role === 'client' && (!session.user.firstName || !session.user.lastName || !session.user.mobile);
+  }
+
+  function inventoryDashboard() {
+    const products = [...dashboard.products].sort((a, b) => a.name.localeCompare(b.name, 'es-PE'));
+    return dashboardHeader('Inventario de confitería', 'Consulta las existencias, registra productos y repón unidades.',
+      button('new-product', 'Agregar producto', '')) +
+      stats([[products.length, 'Productos'], [products.filter(item => item.stock > 0).length, 'Con stock'],
+        [products.filter(item => item.stock === 0).length, 'Agotados']]) +
+      records(products, item => `
+        <article class="portal-record">
+          <div class="portal-record-head"><h4>${encode(item.name)}</h4>
+            ${badge(item.stock ? 'confirmed' : 'cancelled', item.stock ? 'Disponible' : 'Agotado')}</div>
+          <p>Precio unitario · ${money(item.price)}</p>
+          <p>Stock actual · <strong>${item.stock}</strong></p>
+          ${button('add-stock', 'Reponer stock', 'outline', item.id)}
+        </article>`, 'Agrega un producto para comenzar.');
+  }
+
+  function productForm() {
+    return `<h3 tabindex="-1">Agregar producto</h3>
+      <form class="portal-form" data-form="create-product">
+        ${field('Nombre del producto', '<input name="name" maxlength="80" required>')}
+        <div class="portal-fields">
+          ${field('Precio unitario en soles', '<input name="price" inputmode="decimal" placeholder="6,50" required>')}
+          ${field('Stock inicial en unidades', '<input name="stock" type="number" min="0" step="1" required>')}
+        </div>
+        <div class="portal-actions">${button('close', 'Cancelar')}${submit('Guardar producto')}</div>
+      </form>`;
+  }
+
+  function stockForm(id) {
+    const product = dashboard.products.find(item => item.id === id);
+    return `<h3 tabindex="-1">Reponer stock</h3>
+      <p>${encode(product.name)} · ${product.stock} unidades en stock</p>
+      <form class="portal-form" data-form="restock">
+        ${field('Unidades que quieres agregar', '<input name="quantity" type="number" min="1" step="1" required>')}
+        <div class="portal-actions">${button('close', 'Cancelar')}${submit('Agregar unidades')}</div>
+      </form>`;
+  }
+
+  function boxMap() {
+    return `<section class="live-box-map" aria-labelledby="live-box-heading">
+      <div class="live-box-heading">
+        <h4 id="live-box-heading">Mapa de boxes ahora</h4>
+        <div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>
+      </div>
+      <div id="live-boxes"></div>
+      <p class="micro" id="live-box-connection" role="status"></p>
+    </section>`;
+  }
+
+  function saveBoxStatus(result) {
+    if (!result || (liveBoxes && result.serverTime < liveBoxes.serverTime)) return;
+    liveBoxes = result;
+    boxStatusAt = performance.now();
+    boxOffline = false;
+  }
+
+  function paintBoxes() {
+    const grid = document.getElementById('live-boxes');
+    if (!grid || panelPage.hidden) return;
+    const connection = document.getElementById('live-box-connection');
+    const note = boxOffline ? 'Sin conexión. Se muestra la última ocupación consultada.'
+      : !liveBoxes ? 'Consultando la ocupación…' : '';
+    if (connection.textContent !== note) connection.textContent = note;
+    if (!liveBoxes) return;
+    const now = liveBoxes.serverTime + performance.now() - boxStatusAt;
+    grid.innerHTML = boxFloor(liveBoxes.boxes, box => {
+      const turn = liveBoxes.turns.find(item => item.box === box && item.startAt <= now && item.endAt > now);
+      let details = 'Disponible ahora';
+      if (turn) {
+        if (now < turn.countdownAt) {
+          const clock = domain.limaClock(new Date(turn.countdownAt));
+          details = 'La cuenta empieza a las ' + String(Math.floor(clock.minutes / 60)).padStart(2, '0')
+            + ':' + String(clock.minutes % 60).padStart(2, '0');
+        } else {
+          const seconds = Math.ceil((turn.endAt - now) / 1000);
+          const part = value => String(value).padStart(2, '0');
+          details = 'Tiempo restante · ' + part(Math.floor(seconds / 3600))
+            + ':' + part(Math.floor(seconds / 60) % 60) + ':' + part(seconds % 60);
+        }
+      }
+      return `<div class="live-box ${turn ? 'occupied' : 'free'}">
+        <strong>${encode(box)}</strong><span>${turn ? 'Ocupado' : 'Libre'}</span><small>${details}</small>
+      </div>`;
+    });
+  }
+
+  async function pollBoxes() {
+    if (boxPolling || panelPage.hidden || !document.getElementById('live-boxes')) return;
+    const userId = session.user?.id;
+    boxPolling = true;
+    try {
+      const result = await api.send('box-status');
+      if (session.user?.id === userId) saveBoxStatus(result);
+    } catch {
+      if (session.user?.id === userId) boxOffline = true;
+    } finally {
+      boxPolling = false;
+      paintBoxes();
+    }
+  }
+
+  async function freeBoxesFor(f) {
+    const { date, plan, hours, start } = f;
+    const slots = await api.send('availability', { date, plan, hours, start });
+    return slots.find(slot => slot.start === start)?.boxes ?? [];
+  }
+
+  function setFreeBoxes(f, boxes) {
+    f.availableBoxes = boxes;
+    if (!boxes.includes(f.box)) f.box = '';
+  }
+
+  async function pollSlot() {
+    const f = active;
+    if (!f || !usesBoxPicker(f) || f.step !== 1 || f.availableBoxes == null || busy || slotPolling || panelPage.hidden) return;
+    const key = slotKey(f);
+    const stillShowing = () => active === f && f.step === 1 && f.availableBoxes != null &&
+      !panelPage.hidden && !busy && key === slotKey(f);
+    slotPolling = true;
+    try {
+      const boxes = await freeBoxesFor(f);
+      if (!stillShowing()) return;
+      if (f.availableBoxes.join('|') === boxes.join('|')) {
+        if (boxes.length) document.getElementById('slot-map-status').textContent = '';
+        return;
+      }
+      const focused = document.activeElement;
+      const form = mount.querySelector('[data-form="schedule"]');
+      const focusInMap = focused.closest('.slot-map, #slot-next');
+      const hadBox = Boolean(f.box);
+      setFreeBoxes(f, boxes);
+      render();
+      if (form.contains(focused)) {
+        const replacement = Array.from(mount.querySelector('[data-form="schedule"]').elements)
+          .find(element => !element.disabled && element.name === focused.name &&
+            (element.name !== 'box' && element.type !== 'submit' || element.value === focused.value));
+        const target = replacement || (focusInMap && document.getElementById('slot-map-heading'));
+        target?.focus?.({ preventScroll: true });
+      }
+      if (hadBox && !f.box) document.getElementById('slot-map-status').textContent =
+        'El box seleccionado quedó ocupado. Revisa los disponibles o cambia la hora.';
+    } catch (error) {
+      if (!stillShowing()) return;
+      if (error.code === 'SLOT_PAST') {
+        f.availableBoxes = null;
+        f.start = '';
+        f.box = '';
+        render();
+        mount.querySelector('[name="start"]')?.focus({ preventScroll: true });
+        status(error.message, true);
+      } else document.getElementById('slot-map-status').textContent =
+        'No se pudo actualizar la disponibilidad. Vuelve a consultar.';
+    } finally {
+      slotPolling = false;
+    }
+  }
+
+  function kitchenDashboard() {
+    const orders = [...dashboard.orders].sort(byNewest);
+    const stages = [
+      ['received', 'Por preparar', 'Los pedidos nuevos aparecerán aquí.'],
+      ['preparing', 'En preparación', 'No hay pedidos en preparación.'],
+      ['ready', 'Listos para entregar', 'No hay pedidos listos.'],
+    ];
+    const history = orders.filter(order => !isOpenOrder(order));
+
+    return dashboardHeader('Bandeja de confitería', 'Prepara y entrega los pedidos enviados por clientes y recepción.') +
+      '<div class="dashboard-queue">' + stages.map(([status, title, empty]) => {
+        const items = orders.filter(order => order.status === status);
+        return `<section class="dashboard-lane" aria-labelledby="lane-${status}">
+          <h4 id="lane-${status}">${title}<span>${items.length}</span></h4>
+          ${records(items, orderCard, empty)}
+        </section>`;
+      }).join('') + '</div>' +
+      `<details class="dashboard-history">
+        <summary>Historial de confitería · ${history.length}</summary>
+        ${history.length ? '<div class="portal-actions">' + button('print-orders', 'Imprimir historial') + '</div>' : ''}
+        ${records(history, orderCard, 'Todavía no hay pedidos entregados ni anulados.')}
+      </details>`;
+  }
+
+  function printOrderHistory() {
+    if (!['admin', 'kitchen'].includes(session.user?.role)) return;
+    const orders = dashboard.orders.filter(order => !isOpenOrder(order)).sort(byNewest);
+    if (!orders.length) return;
+    document.querySelector('.order-history-print')?.remove();
+    const report = document.createElement('section');
+    report.className = 'order-history-print';
+    const rows = orders.map(order => {
+      const lines = order.lines.map(item => item.count + ' × ' + item.name).join(', ');
+      const date = new Date(order.created).toLocaleString('es-PE', {
+        dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima',
+      });
+      return '<tr>' + [order.code, date, customerLabel(order.customer), order.place?.box || 'Mostrador',
+        lines, phaseNames[order.status], money(order.amount)].map(value => '<td>' + encode(value) + '</td>').join('') + '</tr>';
+    }).join('');
+    report.innerHTML = `<h1>CyberBox · Historial de confitería</h1><p>${orders.length} pedidos entregados o anulados · Hora de Lima</p>
+      <table><thead><tr><th>Pedido</th><th>Fecha del pedido</th><th>Cliente</th><th>Entrega</th><th>Productos</th>
+      <th>Estado</th><th>Importe</th></tr></thead><tbody>${rows}</tbody></table>`;
+    document.body.append(report);
+    document.body.classList.add('printing-order-history');
+    const clearReport = () => {
+      report.remove();
+      if (!document.querySelector('.order-history-print')) document.body.classList.remove('printing-order-history');
+    };
+    window.addEventListener('afterprint', clearReport, { once: true });
+    try {
+      window.print();
+    } catch (error) {
+      window.removeEventListener('afterprint', clearReport);
+      clearReport();
+      throw error;
+    }
+  }
+
+  function nextVisit(bookings) {
+    const clock = domain.limaClock();
+    return bookings.find(booking => booking.status === 'confirmed' && (booking.date > clock.date ||
+      (booking.date === clock.date && (booking.start + booking.hours) * 60 > clock.minutes)));
+  }
+
+  function clientOverview(bookings, orders) {
+    const upcoming = nextVisit(bookings);
+    const openOrders = orders.filter(isOpenOrder).length;
+    const linkedOrders = new Map(bookings.map(booking => [booking.id, []]));
+    const counterOrders = [];
+    for (const order of orders) (linkedOrders.get(order.bookingId) ?? counterOrders).push(order);
+
+    return `<section class="dashboard-visit" aria-labelledby="next-visit-heading">
+        <p class="dashboard-label" id="next-visit-heading">Tu próxima partida</p>
+        ${upcoming ? `<h5>${upcoming.box} · ${dateText(upcoming.date)}</h5>
+          <p>${hour(upcoming.start)}–${hour(upcoming.start + upcoming.hours)} · ${upcoming.players} jugadores</p>
+          ${badge(upcoming.payment.status, paymentNames[upcoming.payment.status])}` :
+          '<p>Todavía no tienes un turno próximo. Usa «Nueva reserva» para elegir fecha y box.</p>'}
+        <p>${openOrders === 1 ? '1 pedido en curso' : openOrders + ' pedidos en curso'}</p>
+      </section>
+      ${bookings.map(booking => {
+        const ordersForBooking = linkedOrders.get(booking.id);
+        return `<div class="dashboard-reservation">
+          ${bookingCard(booking)}
+          ${ordersForBooking.length ? '<h5>Confitería de esta reserva</h5>' + records(ordersForBooking, orderCard, '') : ''}
+        </div>`;
+      }).join('')}
+      ${counterOrders.length ? '<div class="dashboard-reservation"><h5>Pedidos sin reserva</h5>' +
+        records(counterOrders, orderCard, '') + '</div>' : ''}`;
+  }
+
+  const clientTabs = [['general', 'General'], ['bookings', 'Reservas'], ['orders', 'Confitería']];
+
+  function clientDashboard() {
+    const bookings = [...dashboard.bookings].sort(byTurn);
+    const orders = [...dashboard.orders].sort(byNewest);
+    const title = clientTabs.find(([id]) => id === tab)?.[1] || 'General';
+    const description = tab === 'bookings' ? 'Consulta el box y el horario de cada reserva.'
+      : tab === 'orders' ? 'Revisa los productos y el estado de tus pedidos.' : 'Organiza tu próxima partida y consulta tus pedidos.';
+    const content = tab === 'bookings' ? records(bookings, booking => bookingCard(booking, true),
+      'Tus turnos aparecerán aquí después de confirmar una reserva.') : tab === 'orders'
+      ? records(orders, orderCard, 'Todavía no tienes pedidos de confitería.') : clientOverview(bookings, orders);
+
+    const actions = (tab === 'orders' ? '' : button('booking', 'Nueva reserva', '')) +
+      (tab === 'bookings' ? '' : button('order', 'Pedir snacks', tab === 'orders' ? '' : 'outline'));
+    return dashboardHeader('Mi CyberBox', description, actions) +
+      (needsProfile() ? '<div class="portal-note">Completa tu primer nombre, primer apellido y celular para reservar o pedir.'
+        + button('profile', 'Completar datos') + '</div>' : '') +
+      dashboardTabs(clientTabs, 'Mi actividad') +
+      `<div class="dashboard-client">
+        <section class="dashboard-activity" aria-labelledby="client-records-heading">
+          <h4 id="client-records-heading" tabindex="-1">${title}</h4>
+          ${content}
+        </section>
+        <div id="client-assistant"></div>
+      </div>`;
+  }
+
+  function verificationPanel() {
+    const labels = {
+      active: 'Reserva válida · En horario',
+      upcoming: 'Reserva válida · Próximo turno',
+      ended: 'Turno finalizado',
+      cancelled: 'Reserva anulada',
+    };
+    return dashboardHeader('Verificar QR de reserva', 'Escanea el QR del comprobante o pega el código que aparece en el PDF.') +
+      `<div class="qr-scanner">
+        <div class="portal-actions">
+          ${button('open-camera', 'Abrir cámara', '')}
+          <button type="button" id="qr-stop" class="btn small outline" data-do="close-camera" hidden>Detener cámara</button>
+        </div>
+        <video class="qr-video" id="qr-video" muted playsinline hidden></video>
+        <label class="field"><span>O selecciona una imagen del QR</span><input id="qr-image" type="file" accept="image/*"></label>
+        <form class="portal-form" data-form="verify-qr">
+          ${field('Código de reserva', '<input name="code" maxlength="86" autocomplete="off" placeholder="CBX:…" required>')}
+          ${submit('Verificar reserva')}
+        </form>
+      </div>` +
+      (qrResult ? `<article class="portal-record qr-result">
+        <div class="portal-record-head"><h4>${encode(qrResult.box)} · ${encode(qrResult.code)}</h4>
+          ${badge(qrResult.valid ? 'confirmed' : 'cancelled', labels[qrResult.status])}</div>
+        <p>${dateText(qrResult.date)} · ${hour(qrResult.start)}–${hour(qrResult.start + qrResult.hours)}</p>
+        <p>${encode(customerLabel(qrResult.customer))}</p>
+        ${badge(qrResult.payment.status, paymentNames[qrResult.payment.status])}
+      </article>` : '');
+  }
+
+  function stopQrCamera() {
+    if (!scanner) return;
+    const { timer, stream, video } = scanner;
+    scanner = null;
+    clearInterval(timer);
+    stream.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    video.hidden = true;
+    const stop = document.getElementById('qr-stop');
+    if (stop) stop.hidden = true;
+  }
+
+  async function startQrCamera() {
+    const video = document.getElementById('qr-video');
+    if (!video || scanner || cameraOpening) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('La cámara requiere HTTPS o localhost. Puedes seleccionar una imagen o pegar el código.');
+    }
+    cameraOpening = true;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (!video.isConnected || panelPage.hidden || document.hidden) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      if (!video.isConnected || panelPage.hidden || document.hidden) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      document.getElementById('qr-stop').hidden = false;
+      const canvas = document.createElement('canvas');
+      const timer = setInterval(() => {
+        try {
+          const code = window.CyberReceipts.decodeFrame(video, canvas);
+          if (!/^CBX:/i.test(code)) return;
+          stopQrCamera();
+          const form = mount.querySelector('[data-form="verify-qr"]');
+          if (!form) return;
+          form.elements.code.value = code;
+          form.requestSubmit();
+        } catch {
+          stopQrCamera();
+          status('No se pudo leer la cámara. Puedes seleccionar una imagen o pegar el código.', true);
+        }
+      }, 170);
+      scanner = { timer, stream, video };
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      video.srcObject = null;
+      video.hidden = true;
+      throw new Error('No se pudo abrir la cámara. Puedes seleccionar una imagen o pegar el código.');
+    } finally {
+      cameraOpening = false;
+    }
+  }
+
+  function dashboardContent() {
+    const { role } = session.user;
+    if (role === 'client') return clientDashboard();
+    if (role === 'kitchen') return dashboardTabs([['orders', 'Pedidos'], ['inventory', 'Inventario']], 'Confitería') +
+      (tab === 'inventory' ? inventoryDashboard() : kitchenDashboard());
+    if (role === 'reception') return dashboardTabs([['bookings', 'Cronograma'], ['verify-qr', 'Verificar QR']], 'Recepción') +
+      (tab === 'verify-qr' ? verificationPanel() : receptionDashboard());
+
+    const views = [['overview', 'Resumen'], ['bookings', 'Recepción'], ['orders', 'Confitería'], ['inventory', 'Inventario'], ['verify-qr', 'Verificar QR']];
+    const content = tab === 'bookings' ? receptionDashboard() : tab === 'orders' ? kitchenDashboard() : tab === 'inventory' ? inventoryDashboard() : tab === 'verify-qr' ? verificationPanel() : adminDashboard();
+    return dashboardTabs(views, 'Áreas de administración') + content;
+  }
+
+  function panelContent() {
+    const role = session.user.role;
+    let content = active ? '' : dashboardContent();
+    if (active?.kind === 'booking') content = bookingFlow(active);
+    if (active?.kind === 'order') content = orderFlow(active);
+    if (active?.kind === 'move') content = scheduleForm(active);
+    if (active?.kind === 'profile') content = profileForm();
+    if (active?.kind === 'product') content = productForm();
+    if (active?.kind === 'restock') content = stockForm(active.id);
+    if (active?.kind === 'payment') {
+      const isBooking = active.action === 'payment-booking';
+      const item = (isBooking ? dashboard.bookings : dashboard.orders).find(record => record.id === active.id);
+      content = `<h3 tabindex="-1">Registrar cobro de ${item.code}</h3>
+        <p>Importe a registrar · <strong>${money(item.amount)}</strong></p>
+        <p>Confirma después de recibir el pago en recepción.</p>
+        <div class="portal-actions">${button('close', 'Volver')}${button(active.action, 'Confirmar cobro', '', item.id)}</div>`;
+    }
+    if (active?.kind === 'cancel') {
+      const booking = dashboard.bookings.find(b => b.id === active.id);
+      content = `<h3 tabindex="-1">Anular turno ${booking.code}</h3>
+        <p>El box vuelve al cronograma y los pedidos vinculados que todavía no se entregaron quedan anulados. Los cobros ya registrados se conservan para revisión.</p>
+        <div class="portal-actions">${button('close', 'Conservar turno')}${button('cancel', 'Confirmar anulación', 'danger', booking.id)}</div>`;
+    }
+    return `<div class="portal-account"><div><strong>${encode(session.user.name)}</strong>
+      <span>${roleNames[role]}${session.user.customerId ? ' · ' + encode(session.user.customerId) : ''}</span></div>${button('logout', 'Cerrar sesión')}</div>
+      ${session.mode === 'demo-local' ? '<p class="portal-note">Demo local · Cambia de cuenta en este navegador para probar el otro perfil.</p>' : ''}
+      ${content}`;
+  }
+
+  function setHash(hash, replace = false) {
+    if (location.hash === hash) return;
+    if (replace) location.replace(hash);
+    else location.hash = hash;
+  }
+
+  function updatePage(focus = false) {
+    const user = session.user;
+    const redirect = sessionReady && !user && location.hash === '#panel';
+    if (redirect) setHash('#reservar', true);
+    const panelVisible = location.hash === '#panel' && (!sessionReady || Boolean(user));
+    const changed = panelPage.hidden === panelVisible;
+    site.hidden = panelVisible;
+    panelPage.hidden = !panelVisible;
+    resumePanel.hidden = !user;
+    const destination = user || panelVisible ? panelHost : signInHost;
+    if (mount.parentElement !== destination) destination.append(mount);
+    accountLinks.forEach(link => { link.href = user ? '#panel' : '#reservar'; });
+    skip.href = panelVisible ? '#panel' : '#contenido';
+    const title = user?.role === 'client' ? 'Mi CyberBox' : roleNames[user?.role] || 'Mi cuenta';
+    document.title = panelVisible ? title + ' · CyberBox' : siteTitle;
+    if (focus && (changed || redirect)) {
+      const target = panelVisible ? panelHost : document.getElementById(location.hash.slice(1)) || site;
+      target.tabIndex = -1;
+      target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  function updateAssistant() {
+    const client = session.user?.role === 'client';
+    const booking = client && nextVisit([...dashboard.bookings].sort(byTurn));
+    const order = client && [...dashboard.orders].sort(byNewest)[0];
+    document.dispatchEvent(new CustomEvent('cyberbox:portal-render', {
+      detail: {
+        id: session.user?.id,
+        role: session.user?.role,
+        ai: Boolean(session.assistantAI),
+        catalog: client ? dashboard.products : null,
+        nextBooking: booking ? {
+          text: booking.box + ' · ' + dateText(booking.date) + ' · ' + hour(booking.start) + '–' + hour(booking.start + booking.hours),
+          payment: paymentNames[booking.payment.status],
+        } : null,
+        lastOrder: order ? { code: order.code, status: phaseNames[order.status] } : null,
+      },
+    }));
+  }
+
+  window.addEventListener('hashchange', () => {
+    updatePage(true);
+    if (panelPage.hidden) stopQrCamera();
+    updateAssistant();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopQrCamera();
+  });
+  window.addEventListener('pagehide', stopQrCamera);
+  skip.addEventListener('click', event => {
+    if (panelPage.hidden) return;
+    event.preventDefault();
+    panelHost.focus();
+  });
+
+  function render(focus = false) {
+    stopQrCamera();
+    updatePage(focus);
+    const historyWasOpen = mount.querySelector('.dashboard-history')?.open;
+    mount.innerHTML = '<p class="portal-status status mascot-status" role="status" id="portal-status"></p>' +
+      (session.user ? panelContent() : loginContent());
+    updateAssistant();
+    paintBoxes();
+    void pollBoxes();
+    const history = mount.querySelector('.dashboard-history');
+    if (history && historyWasOpen) history.open = true;
+    if (notice) status(notice, false, noticeMood);
+    if (focus) {
+      const heading = mount.querySelector('h3[tabindex]') || mount.querySelector('.portal-intro h3, .portal-account strong');
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus({ preventScroll: true });
+    }
+  }
+
+  async function refresh() {
+    const { boxStatus, ...view } = await api.send('view');
+    dashboard = view;
+    if (view.user) session.user = view.user;
+    saveBoxStatus(boxStatus);
+  }
+
+  async function run(operation) {
+    if (busy) return;
+    busy = true;
+    mount.setAttribute('aria-busy', 'true');
+    notice = '';
+    noticeMood = '';
+    status('');
+    try {
+      await operation();
+    } catch (error) {
+      if (error.status === 401 && session.user) {
+        session = await api.send('session').catch(() => ({ user: null, accounts: [] }));
+        active = null;
+        render(true);
+      }
+      if (error.code === 'STOCK_UNAVAILABLE' && ['booking', 'order'].includes(active?.kind)) {
+        await refresh().catch(() => {});
+        active.items = fitStock(active.items);
+        active.step = active.kind === 'booking' ? 3 : 1;
+        render(true);
+      } else if (['SLOT_PAST', 'SLOT_UNAVAILABLE'].includes(error.code) && ['booking', 'move'].includes(active?.kind)) {
+        active.step = 1;
+        active.slots = null;
+        active.slot = '';
+        active.availableBoxes = null;
+        active.box = '';
+        if (error.code === 'SLOT_PAST') active.start = '';
+        if (active.date < domain.limaClock().date) active.date = domain.limaClock().date;
+        render(true);
+      }
+      status(error.message || 'No se pudo completar la acción. Inténtalo de nuevo.', true);
+      document.getElementById('portal-status')?.scrollIntoView?.({ block: 'nearest' });
+    } finally {
+      busy = false;
+      mount.removeAttribute('aria-busy');
+    }
+  }
+
+  function openBooking(plan = pendingPlan) {
+    setHash('#panel');
+    active = needsProfile() ? { kind: 'profile' } : {
+      kind: 'booking', step: 1, requestId: requestId(), date: domain.limaClock().date,
+      plan, hours: plan === 'pack' ? 3 : 1, players: 4, email: '',
+      slots: null, start: '', box: '', availableBoxes: null, attendees: [], items: {}, method: 'onsite',
+    };
+    render(true);
+  }
+
+  async function switchSession(nextSession) {
+    session = nextSession;
+    verification = null;
+    qrResult = null;
+    liveBoxes = null;
+    boxOffline = false;
+    active = null;
+    mode = 'login';
+    tab = defaultTab();
+    filterDate = '';
+    if (session.user) {
+      await refresh();
+      setHash('#panel');
+    } else setHash('#reservar', true);
+    render(true);
+  }
+
+  function readSchedule(form) {
+    const f = active;
+    const data = new FormData(form);
+    f.date = String(data.get('date'));
+    if (f.kind === 'booking') {
+      f.plan = String(data.get('plan'));
+      f.hours = f.plan === 'pack' ? 3 : Number(data.get('hours'));
+      f.players = Number(data.get('players'));
+      if (editor()) f.email = String(data.get('email')).trim();
+    }
+    if (data.has('start')) f.start = data.get('start') ? Number(data.get('start')) : '';
+    if (data.has('slot')) f.slot = String(data.get('slot'));
+  }
+
+  function readItems(form) {
+    const data = new FormData(form);
+    return Object.fromEntries(dashboard.products.map(item => [item.id, Number(data.get(item.id))]));
+  }
+
+  mount.addEventListener('change', event => {
+    if (event.target.id === 'qr-image') {
+      const file = event.target.files[0];
+      if (!file) return;
+      stopQrCamera();
+      run(async () => {
+        qrResult = null;
+        try {
+          const code = await window.CyberReceipts.readImage(file);
+          if (!code) throw new Error('No se encontró un QR. Prueba con otra imagen o pega el código del PDF.');
+          qrResult = await api.send('verify-qr', { code });
+        } catch (error) {
+          render();
+          throw error;
+        }
+        render(true);
+      });
+      return;
+    }
+    const form = event.target.form;
+    if (form?.dataset.form === 'schedule' && event.target.name === 'box') {
+      active.box = event.target.value;
+      document.getElementById('slot-next').disabled = false;
+    }
+    if (form?.dataset.form === 'schedule' && ['date', 'plan', 'hours', 'start', 'players'].includes(event.target.name)) {
+      readSchedule(form);
+      if (event.target.name !== 'players') {
+        active.slots = null;
+        active.slot = '';
+        active.availableBoxes = null;
+        active.box = '';
+      }
+      render();
+      mount.querySelector('[name="' + event.target.name + '"]')?.focus({ preventScroll: true });
+    }
+    if (['snacks', 'order-items'].includes(form?.dataset.form)) {
+      const total = document.getElementById('portal-food-subtotal');
+      try { total.textContent = 'Subtotal de snacks · ' + money(domain.foodTotal(currentBasket(readItems(form)))); } catch {}
+    }
+  });
+
+  mount.addEventListener('invalid', event => {
+    const control = event.target;
+    if (!control.form?.dataset.form) return;
+    const first = [...control.form.elements].find(field => field.willValidate && !field.validity.valid);
+    if (control !== first) return;
+    let message = 'Revisa los campos señalados y vuelve a intentarlo.';
+    if (control.type === 'email') message = 'Escribe un correo electrónico válido.';
+    if (control.type === 'checkbox') message = 'Revisa el resumen y marca la casilla para continuar.';
+    if (control.type === 'number') message = 'Revisa que la cantidad esté dentro del rango mostrado.';
+    if (control.type === 'date') message = 'Elige una fecha válida para el turno.';
+    if (control.name.startsWith('dni-')) message = 'Ingresa un DNI de 8 dígitos para cada jugador.';
+    status(message, true);
+  }, true);
+
+  mount.addEventListener('submit', event => {
+    const form = event.target;
+    const action = form.dataset.form;
+    if (!action) return;
+    event.preventDefault();
+    const input = Object.fromEntries(new FormData(form));
+    const submitter = event.submitter?.value;
+    if (action === 'schedule' && active && usesBoxPicker(active) && !form.reportValidity()) return;
+    run(async () => {
+      if (action === 'login') return switchSession(await api.send(action, input));
+      if (action === 'register') {
+        ({ verification } = await api.send(action, input));
+        mode = 'verify';
+        return render(true);
+      }
+      if (action === 'verify-registration') return switchSession(await api.send(action, { id: verification.id, code: input.code }));
+      if (action === 'verify-qr') {
+        stopQrCamera();
+        qrResult = null;
+        try {
+          qrResult = await api.send(action, input);
+        } catch (error) {
+          render();
+          throw error;
+        }
+        return render(true);
+      }
+      if (action === 'profile') {
+        await api.send(action, input);
+        await refresh();
+        active = null;
+        notice = 'Datos guardados · ' + session.user.customerId;
+        return render(true);
+      }
+      if (action === 'create-product' || action === 'restock') {
+        const product = await api.send(action, { ...input, id: active.id, requestId: active.requestId });
+        await refresh();
+        active = null;
+        notice = 'Inventario actualizado · ' + product.name + ' · ' + product.stock + ' unidades';
+        return render(true);
+      }
+      if (action === 'filter-date') {
+        filterDate = input.date;
+        await refresh();
+        return render();
+      }
+      const f = active;
+      if (action === 'schedule') {
+        readSchedule(form);
+        if (usesBoxPicker(f)) {
+          const key = slotKey(f);
+          const selected = f.box;
+          const boxes = await freeBoxesFor(f);
+          if (active !== f || slotKey(f) !== key) return;
+          setFreeBoxes(f, boxes);
+          if (submitter !== 'next' || !f.box) {
+            render();
+            document.getElementById('slot-map-heading').focus({ preventScroll: true });
+            if (submitter === 'next') throw new Error(selected
+              ? 'Ese box ya está ocupado para el horario elegido. Selecciona otro box.' : 'Selecciona un box disponible.');
+            return;
+          }
+          await refresh();
+          if (active !== f || slotKey(f) !== key || f.box !== selected) return;
+          f.items = fitStock(f.items);
+          f.step = 2;
+          return render(true);
+        }
+        if (submitter !== 'next') {
+          const slot = form.elements.slot;
+          if (slot && !slot.value) slot.required = false;
+          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan, ignoreId: f.kind === 'move' ? f.id : undefined });
+          return render();
+        }
+        if (!f.slot) throw new Error('Selecciona una hora de inicio y un box.');
+        const [start, box] = f.slot.split('|');
+        f.start = Number(start);
+        f.box = box;
+        if (f.kind === 'move') {
+          const booking = await api.send('move', { id: f.id, date: f.date, start: f.start, box });
+          filterDate = booking.date;
+          active = null;
+          notice = 'Turno ' + booking.code + ' actualizado.';
+          await refresh();
+        } else {
+          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan });
+          if (!f.slots.some(slot => slot.start === f.start && slot.boxes.includes(f.box))) {
+            f.slot = '';
+            render(true);
+            throw new Error('El turno dejó de estar disponible. Selecciona otro horario o box.');
+          }
+          await refresh();
+          f.items = fitStock(f.items);
+          f.step = 2;
+        }
+      }
+      if (action === 'attendees') {
+        f.attendees = readAttendees(f, new FormData(form));
+        f.attendees = domain.attendeeValues(f.attendees, f.players);
+        f.step = 3;
+      }
+      if (action === 'snacks' || action === 'order-items') {
+        f.items = readItems(form);
+        const lines = currentBasket(f.items);
+        if (action === 'order-items') {
+          if (!lines.length) throw new Error('Añade al menos un snack o bebida.');
+          if (input.bookingId) f.bookingId = input.bookingId === 'counter' ? '' : input.bookingId;
+        }
+        f.step += 1;
+      }
+      if (action === 'confirm-booking' || action === 'confirm-order') {
+        f.method = input.method;
+        const booking = action === 'confirm-booking';
+        const result = await api.send(booking ? 'book' : 'order', {
+          requestId: f.requestId, date: f.date, plan: f.plan, hours: f.hours, start: f.start, box: f.box,
+          players: f.players, attendees: f.attendees, email: f.email, bookingId: f.bookingId, items: f.items, method: f.method,
+        });
+        if (booking) {
+          document.dispatchEvent(new Event('cyberbox:booking'));
+          tab = 'bookings';
+          filterDate = result.booking.date;
+          noticeMood = 'excited';
+          notice = 'Reserva ' + result.booking.code + ' confirmada. ' + paymentNames[result.booking.payment.status] + '.';
+          if (result.order && editor()) notice += ' Pedido ' + result.order.code + ' enviado a confitería.';
+        } else {
+          if (!editor()) tab = 'orders';
+          noticeMood = 'happy';
+          notice = 'Pedido ' + result.code + ' enviado a confitería. ' + paymentNames[result.payment.status] + '.';
+        }
+        active = null;
+        try {
+          await refresh();
+        } catch {
+          notice += ' Usa «Actualizar» para ver el registro en el panel.';
+        }
+      }
+      render(true);
+      if (noticeMood) document.getElementById('portal-status')?.scrollIntoView?.({ block: 'nearest' });
+    });
+  });
+
+  mount.addEventListener('click', event => {
+    const control = event.target.closest('button[data-do]');
+    if (!control) return;
+    const action = control.dataset.do;
+    const id = control.dataset.id;
+    if (action === 'open-camera') {
+      void startQrCamera().catch(error => status(error.message, true));
+      return;
+    }
+    run(async () => {
+      switch (action) {
+        case 'login-mode':
+        case 'register-mode':
+          mode = action === 'login-mode' ? 'login' : 'register';
+          break;
+        case 'fill': {
+          const account = session.accounts.find(a => a.id === id);
+          mode = 'login';
+          render();
+          mount.querySelector('[name="email"]').value = account.email;
+          mount.querySelector('[name="password"]').value = account.password;
+          return mount.querySelector('[data-form="login"] button[type="submit"]').focus({ preventScroll: true });
+        }
+        case 'logout':
+          return switchSession(await api.send('logout'));
+        case 'refresh':
+          await refresh();
+          notice = 'Panel actualizado.';
+          break;
+        case 'tab':
+          qrResult = null;
+          tab = id;
+          await refresh();
+          break;
+        case 'close-camera':
+          return stopQrCamera();
+        case 'receipt-booking':
+        case 'receipt-order': {
+          const kind = action === 'receipt-booking' ? 'booking' : 'order';
+          return window.CyberReceipts.download(await api.send('receipt', { kind, id }));
+        }
+        case 'all-dates':
+          filterDate = '';
+          break;
+        case 'booking':
+          return openBooking();
+        case 'profile':
+          active = { kind: 'profile' };
+          break;
+        case 'new-product':
+          active = { kind: 'product' };
+          break;
+        case 'add-stock':
+          active = { kind: 'restock', id, requestId: requestId() };
+          break;
+        case 'order':
+          await refresh();
+          active = needsProfile() ? { kind: 'profile' }
+            : { kind: 'order', step: 1, items: {}, bookingId: id, method: 'onsite', requestId: requestId() };
+          break;
+        case 'move': {
+          const booking = dashboard.bookings.find(b => b.id === id);
+          active = { kind: 'move', id, date: booking.date, plan: booking.plan, hours: booking.hours, slots: null };
+          break;
+        }
+        case 'ask-cancel':
+          active = { kind: 'cancel', id };
+          break;
+        case 'cancel':
+          await api.send('cancel', { id });
+          active = null;
+          notice = 'Turno anulado. El horario quedó disponible.';
+          await refresh();
+          break;
+        case 'ask-payment-booking':
+        case 'ask-payment-order':
+          active = { kind: 'payment', id, action: action.slice(4) };
+          break;
+        case 'payment-booking':
+        case 'payment-order':
+          await api.send(action, { id });
+          active = null;
+          notice = 'Cobro registrado.';
+          await refresh();
+          break;
+        case 'order-next': {
+          const updated = await api.send(action, { id, status: next[dashboard.orders.find(o => o.id === id).status] });
+          const delivery = readyNoticeLabels[updated.readyNotice?.status];
+          notice = updated.status === 'ready' ? 'Pedido listo.' + (delivery ? ' ' + delivery + '.' : '') : 'Pedido actualizado.';
+          await refresh();
+          break;
+        }
+        case 'print-orders':
+          return printOrderHistory();
+        case 'close':
+          active = null;
+          break;
+        case 'back':
+          if (active.kind === 'booking' && active.step === 4 || active.kind === 'order' && active.step === 2) {
+            const method = mount.querySelector('input[name="method"]:checked');
+            if (method) active.method = method.value;
+          } else if (active.kind === 'booking' && active.step === 3) {
+            const items = readItems(mount.querySelector('[data-form="snacks"]'));
+            try { currentBasket(items); active.items = items; } catch {}
+          } else if (active.kind === 'booking' && active.step === 2) {
+            active.attendees = readAttendees(active, new FormData(mount.querySelector('[data-form="attendees"]')));
+          }
+          active.step -= 1;
+          break;
+      }
+      render(true);
+    });
+  });
+
+  document.addEventListener('cyberbox:assistant-tab', event => {
+    if (session.user?.role !== 'client' || active || !['bookings', 'orders'].includes(event.detail)) return;
+    tab = event.detail;
+    render();
+    const heading = document.getElementById('client-records-heading');
+    heading.focus();
+    heading.scrollIntoView?.({ block: 'nearest' });
+  });
+
+  document.querySelectorAll('.choose-plan').forEach(control => {
+    control.addEventListener('click', () => {
+      pendingPlan = control.dataset.plan;
+      if (session.user && (session.user.role === 'client' || editor())) {
+        openBooking(pendingPlan);
+      } else if (session.user) {
+        setHash('#panel');
+        render(true);
+      } else {
+        notice = 'Inicia sesión para reservar con ' + domain.plans[pendingPlan].name + '.';
+        status(notice);
+        location.hash = 'reservar';
+      }
+    });
+  });
+
+  setInterval(paintBoxes, 1000);
+  setInterval(pollBoxes, 5000);
+  setInterval(pollSlot, 5000);
+
+  setInterval(async () => {
+    if (!session.user || active || busy || (tab === 'verify-qr' && editor()) || mount.contains(document.activeElement) && document.activeElement.matches('input,select,button,textarea,a')) return;
+    if (!['admin', 'kitchen', 'reception'].includes(session.user.role)) return;
+    const before = JSON.stringify(dashboard);
+    try {
+      await refresh();
+      if (before !== JSON.stringify(dashboard)) render();
+    } catch {}
+  }, 12000);
+
+  updatePage();
+  api.send('session').then(async current => {
+    session = current;
+    sessionReady = true;
+    tab = defaultTab();
+    if (session.user) await refresh();
+    render(true);
+  }).catch(() => {
+    sessionReady = true;
+    render(true);
+    status('Abre el HTML de demostración o inicia el servidor incluido en el ZIP.', true);
+  });
+})();
