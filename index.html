@@ -124,17 +124,17 @@ p { color: var(--muted); }
   right: 0;
   bottom: 34px;
   display: grid;
-  padding: .8rem 1.25rem .9rem;
+  padding: 1rem 1.45rem 1.05rem;
   border: 1px solid #bb9bff65;
   border-left: 2px solid var(--pink);
   border-radius: 3px 9px 9px 3px;
   background: #100d20e5;
   backdrop-filter: blur(10px);
   line-height: 1.2;
-  font-size: .84rem;
+  font-size: .92rem;
   color: var(--muted);
 }
-.hero-rate strong { font-family: var(--display); color: var(--ink); font-size: 2.25rem; line-height: 1; margin-block: .18rem; }
+.hero-rate strong { font-family: var(--display); color: var(--ink); font-size: 2.55rem; line-height: 1; margin-block: .18rem; }
 .rate-caption { font-size: .75rem; color: var(--violet); letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
 .features-line { background: #171128; border-bottom: 1px solid var(--line); }
 .feature-strip { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin-block: 0; padding: 0; }
@@ -320,8 +320,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   .hero-media img { object-position: 76% 63%; }
   .hero-media::after { background: linear-gradient(0deg, #100d20, #100d2020 39%, transparent 75%), linear-gradient(90deg, #100d2050, transparent 65%); }
   .hero h1 { font-size: clamp(4.35rem, 13vw, 6.2rem); }
-  .hero-rate { top: 18px; bottom: auto; padding: .45rem .75rem .5rem; }
-  .hero-rate strong { font-size: 1.75rem; }
+  .hero-rate { top: 18px; bottom: auto; padding: .55rem .9rem .6rem; }
+  .hero-rate strong { font-size: 1.95rem; }
   .hero .lead { margin-top: 1.25rem; }
   .features-line .wrap { width: 100%; }
   .feature-strip { grid-template-columns: repeat(2,1fr); }
@@ -361,6 +361,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .install-grid { display: grid; grid-template-columns: auto 1fr auto; gap: .9rem 1.35rem; align-items: center; }
 .install-grid img { border: 1px solid var(--line); border-radius: 17px; }
 .install-grid h2 { font-size: clamp(2.28rem, 4vw, 3.65rem); margin-bottom: .35rem; }
+#install-dialog { width:min(660px, calc(100% - 28px)); }
+.install-guide { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.65rem; margin:1rem 0; }
+.install-guide section { padding:.75rem .85rem; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
+.install-guide h3 { margin:0 0 .35rem; font-size:1.12rem; }
+.install-guide li + li { margin-top:.3rem; }
+@media (max-width:580px) {
+  .install-guide { grid-template-columns:minmax(0, 1fr); }
+}
 #install-native { margin-top: 1rem; }
 
 @media (max-width: 900px) {
@@ -532,6 +540,19 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 }
 .portal-page-content { padding-block: clamp(1rem, 3vw, 2.25rem) 4.5rem; }
 .portal-page-content .portal { min-height: min(28rem, 70vh); }
+.auth-page { background:radial-gradient(ellipse at 18% 33%, #453168 0%, #211633 42%, var(--bg) 78%); }
+.auth-page .portal-page-content { max-width:1060px; }
+.auth-page .portal { background:linear-gradient(125deg, #292042, #18132b 54%); }
+.auth-intro { align-self:start; }
+.auth-intro h3 { font-size:clamp(2.5rem, 5.7vw, 4.9rem); }
+.auth-mascot { width:min(100%, 280px); height:auto; margin:.55rem auto 0; filter:drop-shadow(0 0 20px #8f54e96b); }
+.auth-options { border-top:1px solid var(--line); padding-top:.85rem; }
+.google-access { width:100%; }
+.google-access:disabled { cursor:default; opacity:.65; box-shadow:none; }
+.auth-options .micro { margin-top:.45rem; }
+@media (max-width:740px) {
+  .auth-mascot { width:min(50%, 156px); }
+}
 .portal-resume { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.25rem; }
 .chat-privacy { padding: 0 .75rem .5rem; color: var(--muted); font-size: .78rem; }
 
@@ -651,6 +672,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   place-content:center;
 }
 .kitchen-map-box span { font-size:.78rem; line-height:1.2; }
+.kitchen-map-box.box-without-orders { visibility:hidden; }
 .kitchen-map-box.has-orders { border-color:var(--control); color:var(--violet); }
 .kitchen-map-box:hover { border-color:var(--violet); }
 .kitchen-map-box[aria-pressed="true"] { background:#322347; border-color:var(--violet); color:var(--violet); }
@@ -734,7 +756,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         <a href="#faq">Ayuda</a>
         <a href="#instalar">Instalar app</a>
       </nav>
-      <a class="btn small nav-book" href="#reservar">Mi cuenta</a>
+      <a class="btn small nav-book" href="#iniciar-sesion" target="_blank" rel="noopener">Mi cuenta</a>
       <button class="menu" id="menu" type="button" aria-label="Abrir menú" aria-controls="navlinks" aria-expanded="false">☰</button>
     </div>
   </header>
@@ -866,6 +888,13 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             <noscript><p>Activa JavaScript para iniciar sesión, reservar y pedir snacks.</p></noscript>
           </div>
         </div>
+        <div class="card portal-resume" id="account-entry" hidden>
+          <div class="portal-actions">
+            <a class="btn" href="#iniciar-sesion" target="_blank" rel="noopener">Iniciar sesión</a>
+            <a class="btn outline" href="#crear-cuenta" target="_blank" rel="noopener">Crear cuenta</a>
+          </div>
+          <p class="micro">El acceso se abre en una pestaña nueva.</p>
+        </div>
         <div class="card portal-resume" id="resume-panel" hidden>
           <p>Tu sesión está activa.</p>
           <a class="btn" href="#panel">Abrir mi panel</a>
@@ -960,14 +989,35 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     <main class="wrap portal-page-content" id="panel-content" aria-label="Panel de CyberBox" tabindex="-1"></main>
   </div>
 
+  <template id="auth-mascot-template">
+    <img class="auth-mascot" src="data:image/webp;base64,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" alt="Robot de CyberBox" width="420" height="420">
+  </template>
+
   <dialog id="install-dialog" aria-labelledby="install-dialog-title">
     <form method="dialog"><button class="dialog-x" type="submit" aria-label="Cerrar guía de instalación">×</button></form>
     <h2 id="install-dialog-title">Instala CyberBox</h2>
-    <p>Agrega CyberBox a la pantalla de inicio desde tu navegador.</p>
-    <h3>Android · Chrome</h3>
-    <ol><li>Abre CyberBox en Chrome.</li><li>En el menú ⋮, toca <strong>Instalar aplicación</strong> o <strong>Añadir a la pantalla de inicio</strong>.</li></ol>
-    <h3>iPhone o iPad · Safari</h3>
-    <ol><li>Abre CyberBox en Safari y toca <strong>Compartir</strong>.</li><li>Elige <strong>Añadir a pantalla de inicio</strong>, activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li></ol>
+    <p>Guarda un acceso a CyberBox en la pantalla principal de tu celular. Abre el enlace web de CyberBox en el navegador de tu dispositivo.</p>
+    <div class="install-guide">
+      <section>
+        <h3>Android · Chrome</h3>
+        <ol>
+          <li>Abre CyberBox en <strong>Chrome</strong>.</li>
+          <li>Toca el menú de <strong>tres puntos ⋮</strong> en la esquina superior derecha.</li>
+          <li>Elige <strong>Agregar a pantalla principal</strong> o <strong>Instalar aplicación</strong>, según lo que muestre tu teléfono.</li>
+          <li>Confirma con <strong>Instalar</strong>. Si Chrome ofrece <strong>Crear acceso directo</strong>, toca esa opción y luego <strong>Añadir</strong>.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>iPhone o iPad · Safari</h3>
+        <ol>
+          <li>Abre CyberBox directamente en <strong>Safari</strong>.</li>
+          <li>Toca <strong>Compartir</strong>, el botón con un cuadrado y una flecha hacia arriba.</li>
+          <li>Desliza la lista de acciones y elige <strong>Añadir a pantalla de inicio</strong>. Si no aparece, busca la opción en <strong>Editar acciones</strong>.</li>
+          <li>Deja el nombre <strong>CyberBox</strong>, activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li>
+        </ol>
+      </section>
+    </div>
+    <p>Vuelve a tu pantalla de inicio y toca el nuevo ícono. Si ves una «C» en iPhone, elimina ese acceso y vuelve a añadir CyberBox desde Safari con la página actualizada.</p>
     <p class="micro">Para instalar CyberBox, abre la versión web del proyecto desde un enlace HTTPS.</p>
   </dialog>
 
@@ -1281,6 +1331,33 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     return { user };
   }
 
+  function googleClient(state, profile, makeId) {
+    const sub = typeof profile?.sub === 'string' ? profile.sub : '';
+    const email = typeof profile?.email === 'string' ? profile.email.trim().toLowerCase() : '';
+    requireRule(/^[\w-]{1,255}$/.test(sub) && email.length <= 180 && /^[^\s@]+@gmail\.com$/.test(email) &&
+      profile.email_verified === true, 'Usa una cuenta de Gmail verificada.', 403);
+    const linked = state.users.find(user => user.googleSub === sub);
+    if (linked) {
+      requireRule(linked.role === 'client' && linked.email === email, 'No se pudo acceder con esta cuenta.', 403);
+      return linked;
+    }
+    const existing = state.users.find(user => user.email === email);
+    if (existing) {
+      requireRule(existing.role === 'client' && existing.emailVerified && !existing.googleSub,
+        'No se pudo vincular esta cuenta de Gmail.', 403);
+      existing.googleSub = sub;
+      return existing;
+    }
+    const firstName = clean(profile.given_name);
+    const lastName = clean(profile.family_name);
+    const identity = nameLike(firstName) && nameLike(lastName) ? { firstName, lastName, name: firstName + ' ' + lastName }
+      : { name: 'Cliente de CyberBox' };
+    const user = { id: makeId(), customerId: nextCustomerId(state.users), role: 'client',
+      email, emailVerified: true, googleSub: sub, ...identity };
+    state.users.push(user);
+    return user;
+  }
+
   function customerIdentity(user) {
     return user && { customerId: user.customerId, firstName: user.firstName, lastName: user.lastName, name: user.name };
   }
@@ -1310,7 +1387,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const compare = value => value.normalize('NFC').toLocaleLowerCase('es-PE');
     const normalizedName = compare(name);
     const normalizedBrand = compare(brand);
-    requireRule(!state.products.some(item => compare(item.name) === normalizedName && compare(clean(item.brand)) === normalizedBrand),
+    requireRule(!state.products.some(item => !item.removed && compare(item.name) === normalizedName && compare(clean(item.brand)) === normalizedBrand),
       'Ya existe un producto con ese nombre y esa marca.', 409);
     const amount = typeof input.price === 'string' || typeof input.price === 'number' ? String(input.price).trim() : '';
     requireRule(/^\d+(?:[.,]\d{1,2})?$/.test(amount), 'Ingresa un precio en soles con hasta dos decimales.');
@@ -1325,7 +1402,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 
   function restock(state, input) {
     const product = state.products.find(item => item.id === input.id);
-    requireRule(product, 'No se encontró el producto.', 404);
+    requireRule(product && !product.removed, 'No se encontró el producto.', 404);
     requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80,
       'Vuelve a revisar la reposición.');
     if (state.stockChanges.some(change => change.productId === product.id && change.requestId === input.requestId)) return product;
@@ -1346,6 +1423,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         product.stock = stock;
       }
     }
+  }
+
+  function removeProduct(state, input) {
+    requireRule(input.confirmed === true, 'Confirma la eliminación del producto.');
+    const product = state.products.find(item => item.id === input.id);
+    requireRule(product, 'No se encontró el producto.', 404);
+    product.removed = true;
+    return { id: product.id, name: product.name, brand: product.brand };
   }
 
   function limaClock(now = new Date()) {
@@ -1419,7 +1504,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       requireRule(Number.isInteger(count) && count >= 0 && count <= maxPerProduct, 'Elige de 0 a 10 unidades por producto.');
       if (!count) continue;
       const product = catalog.find(item => item.id === id);
-      requireRule(product, 'Un producto ya no está disponible. Revisa el menú.', 409, 'STOCK_UNAVAILABLE');
+      requireRule(product && !product.removed, 'Un producto ya no está disponible. Revisa el menú.', 409, 'STOCK_UNAVAILABLE');
       requireRule(product.available !== false && (product.stock === undefined || product.stock >= count),
         showStock && product.stock !== undefined
           ? 'Solo quedan ' + product.stock + ' unidades de ' + productLabel(product) + '. Revisa tu pedido.'
@@ -1512,15 +1597,33 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     };
   }
 
-  function boxStatus(bookings, now = new Date()) {
+  function orderPlace(booking) {
+    const { code, box, date, start } = booking;
+    return { code, box, date, start };
+  }
+
+  function boxOrders(state, date) {
+    const bookings = new Map(state.bookings.filter(booking => booking.status === 'confirmed').map(booking => [booking.id, booking]));
+    return state.orders.filter(order => {
+      const booking = bookings.get(order.bookingId);
+      return booking && order.status !== 'cancelled' && (order.status !== 'delivered' || booking.date >= date);
+    }).map(({ code, status, lines, bookingId }) => ({
+      code, status, lines: lines.map(({ name, brand, count }) => ({ name, ...(brand ? { brand } : {}), count })),
+      place: orderPlace(bookings.get(bookingId)),
+    }));
+  }
+
+  function boxStatus(state, actor, now) {
     const date = limaClock(now).date;
-    const turns = bookings.filter(item => item.status === 'confirmed' && item.date === date).map(item => {
+    const staff = actor.role !== 'client';
+    const turns = state.bookings.filter(item => item.status === 'confirmed' && item.date === date &&
+      (staff || item.owner === actor.id)).map(item => {
       const { startAt, endAt } = turnTiming(item);
       const registered = Date.parse(item.created);
       const countdownAt = Math.max(startAt, Number.isFinite(registered) ? registered + 10 * 60_000 : startAt);
       return { box: item.box, startAt, endAt, countdownAt };
     });
-    return { serverTime: now.getTime(), boxes, turns };
+    return { serverTime: now.getTime(), boxes, turns, ...(staff ? { orders: boxOrders(state, date) } : {}) };
   }
 
   function view(state, actor, now) {
@@ -1539,16 +1642,15 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         return {
           id: o.id, code: o.code, lines: o.lines, amount: o.amount, bookingId: o.bookingId, source: o.source,
           included: o.included, status: o.status, payment: o.payment, created: o.created, readyNotice: o.readyNotice?.status,
-          customer: o.client || customerIdentity(customer), customerName: o.client?.name || customer?.name, place: reservation && {
-            code: reservation.code, box: reservation.box, date: reservation.date, start: reservation.start,
-          },
+          customer: o.client || customerIdentity(customer), customerName: o.client?.name || customer?.name, place: reservation && orderPlace(reservation),
         };
       });
-    const products = role === 'client' ? state.products.map(({ id, name, brand, price, stock }) =>
-      ({ id, name, ...(brand ? { brand } : {}), price, available: stock > 0 })) : state.products;
+    const listed = state.products.filter(product => !product.removed);
+    const products = role === 'client' ? listed.map(({ id, name, brand, price, stock }) =>
+      ({ id, name, ...(brand ? { brand } : {}), price, available: stock > 0 })) : listed;
     return {
       user: publicUser(actor), bookings, orders, products,
-      boxStatus: canSeeBookings || role === 'client' ? boxStatus(state.bookings, now) : null,
+      boxStatus: boxStatus(state, actor, now),
     };
   }
 
@@ -1581,8 +1683,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       case 'verify-qr':
         return verifyReservation(state, actor, input.code, now);
       case 'box-status':
-        requireRule(reception || client, 'Tu cuenta no tiene acceso al mapa de boxes.', 403);
-        return boxStatus(state.bookings, now);
+        requireRule(reception || client || role === 'kitchen', 'Tu cuenta no tiene acceso al mapa de boxes.', 403);
+        return boxStatus(state, actor, now);
       case 'profile': {
         requireRule(client, 'Solo los clientes pueden completar esta identificación.', 403);
         const user = state.users.find(item => item.id === actor.id);
@@ -1590,8 +1692,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         return publicUser(user);
       }
       case 'create-product':
+      case 'remove-product':
       case 'restock': {
         requireRule(canManageProducts(actor), 'Solo confitería y administración pueden gestionar el inventario.', 403);
+        if (action === 'remove-product') return removeProduct(state, input);
         return action === 'create-product' ? newProduct(state, input, makeId) : restock(state, input);
       }
       case 'availability': {
@@ -1710,7 +1814,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   const api = {
     boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal, productLabel,
     upgradeState, emptyState, profileValues, attendeeValues, registrationValues, beginRegistration, finishRegistration,
-    publicUser, execute,
+    publicUser, googleClient, execute,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CyberDomain = api;
@@ -2431,9 +2535,12 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   const panelPage = document.getElementById('panel');
   const panelHost = document.getElementById('panel-content');
   const signInHost = document.getElementById('sign-in-host');
+  const accountEntry = document.getElementById('account-entry');
   const resumePanel = document.getElementById('resume-panel');
   const skip = document.getElementById('skip-link');
-  const accountLinks = site.querySelectorAll('a[href="#reservar"]');
+  const accountLinks = site.querySelectorAll('a[href="#reservar"], .nav-book');
+  const planLinks = site.querySelectorAll('.choose-plan');
+  const authMascot = document.getElementById('auth-mascot-template').innerHTML;
   const siteTitle = document.title;
   const domain = window.CyberDomain;
   const { productLabel } = domain;
@@ -2512,10 +2619,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const demo = session.mode?.startsWith('demo');
     if (mode === 'verify' && verification) return `
       <div class="portal-login">
-        <div class="portal-intro"><h3>Verifica tu correo</h3>
+        <div class="portal-intro auth-intro"><h3>Verifica tu correo</h3>
           <p>Los códigos vencen a los 10 minutos.</p>
           ${verification.demoCode ? '<p class="portal-note">Código de demostración · <strong data-demo-code>'
             + encode(verification.demoCode) + '</strong></p>' : '<p>Enviamos un código a ' + encode(verification.email) + '.</p>'}
+          ${authMascot}
         </div>
         <form class="portal-form" data-form="verify-registration">
           ${field('Código de 6 dígitos', '<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required>')}
@@ -2526,6 +2634,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       button('login-mode', 'Iniciar sesión', register ? 'outline' : ''),
       button('register-mode', 'Crear cuenta de cliente', register ? '' : 'outline'),
     ].join('');
+    const googleLabel = register ? 'Registrarme con Google' : 'Iniciar sesión con Google';
+    const google = session.googleAuth
+      ? '<a class="btn outline google-access" href="api/google/start">' + googleLabel + '</a>'
+      : '<button class="btn outline google-access" type="button" disabled>' + googleLabel + '</button>' +
+        '<p class="micro">El acceso con Gmail se habilita en el servidor de CyberBox.</p>';
     const credentials = session.accounts.length ? `
       <details class="demo-access">
         <summary>Ver accesos de demostración</summary>
@@ -2536,10 +2649,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       </details>` : '';
     return `
       <div class="portal-login">
-        <div class="portal-intro">
-          <h3>Tu cuenta de CyberBox</h3>
-          <p>Inicia sesión para elegir un turno para tu grupo, revisar el importe y enviar pedidos a confitería.</p>
-          <p>El personal inicia sesión con la cuenta de su puesto.</p>
+        <div class="portal-intro auth-intro">
+          <h3>${register ? 'Crea tu cuenta' : 'Bienvenido a CyberBox'}</h3>
+          <p>Reserva un box para tu grupo, pide snacks y revisa tu próxima partida.</p>
+          ${authMascot}
           ${demo ? '<p class="portal-note">' + (session.mode === 'demo-local'
             ? 'Demo local. Usa datos ficticios. Los cambios se comparten en este navegador al cambiar de cuenta.'
             : 'Demo con servidor. Usa datos ficticios. Las reservas y pedidos se comparten entre las cuentas de prueba.') + '</p>' : ''}
@@ -2553,6 +2666,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             ${register ? '<p class="micro">Usa Gmail, Hotmail, Outlook o Yahoo y una contraseña de al menos 10 caracteres.</p>' : ''}
             ${submit(register ? 'Solicitar código' : 'Entrar a CyberBox')}
           </form>
+          <div class="auth-options">${google}</div>
         </div>
       </div>${credentials}`;
   }
@@ -2844,7 +2958,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   const isOpenOrder = order => !['delivered', 'cancelled'].includes(order.status);
   const byTurn = (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.box.localeCompare(b.box, 'es', { numeric: true });
   const byNewest = (a, b) => b.created.localeCompare(a.created);
-  const defaultTab = () => ({ admin: 'overview', kitchen: 'orders', client: 'general' }[session.user?.role] || 'bookings');
+  const defaultTab = () => ({ admin: 'overview', kitchen: 'box-map', client: 'general' }[session.user?.role] || 'bookings');
 
   function dashboardHeader(title, description, actions = '') {
     return `<div class="dashboard-heading">
@@ -2982,7 +3096,10 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             ${badge(item.stock ? 'confirmed' : 'cancelled', item.stock ? 'Disponible' : 'Agotado')}</div>
           <p>Precio unitario · ${money(item.price)}</p>
           <p>Stock actual · <strong>${item.stock}</strong></p>
-          ${button('add-stock', 'Reponer stock', 'outline', item.id)}
+          <div class="portal-actions">
+            ${button('add-stock', 'Reponer stock', 'outline', item.id)}
+            ${button('ask-remove-product', 'Eliminar producto', 'ghost', item.id)}
+          </div>
         </article>`, 'Agrega un producto para comenzar.');
   }
 
@@ -3011,13 +3128,23 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       </form>`;
   }
 
-  function boxMap() {
-    return `<section class="live-box-map" aria-labelledby="live-box-heading">
+  function boxMap(occupancy = true) {
+    return `<section class="live-box-map kitchen-box-map" aria-labelledby="live-box-heading">
       <div class="live-box-heading">
-        <h4 id="live-box-heading">Mapa de boxes ahora</h4>
-        <div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>
+        <h4 id="live-box-heading">${occupancy ? 'Mapa de boxes ahora' : 'Pedidos por box'}</h4>
+        ${occupancy ? '<div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>' : ''}
       </div>
-      <div id="live-boxes"></div>
+      <p>Selecciona un box para consultar sus pedidos y sus estados.</p>
+      ${occupancy ? '' : '<p class="dashboard-empty" id="box-map-empty" hidden>No hay pedidos vinculados a boxes para mostrar.</p>'}
+      <div class="kitchen-map-layout">
+        <div id="live-boxes" ${occupancy ? 'data-occupancy' : ''}>${boxFloor(domain.boxes, box => `
+          <button type="button" class="live-box kitchen-map-box" data-do="kitchen-box" data-id="${encode(box)}"
+            aria-pressed="false" aria-controls="kitchen-box-orders">
+            <strong>${encode(box)}</strong>${occupancy ? '<span data-box-state></span><small data-box-time></small>' : ''}
+            <span data-box-count></span>
+          </button>`)}</div>
+        <section id="kitchen-box-orders" class="kitchen-box-orders" aria-labelledby="kitchen-box-orders-heading" aria-live="polite"></section>
+      </div>
       <p class="micro" id="live-box-connection" role="status"></p>
     </section>`;
   }
@@ -3033,13 +3160,13 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const grid = document.getElementById('live-boxes');
     if (!grid || panelPage.hidden) return;
     const connection = document.getElementById('live-box-connection');
-    const note = boxOffline ? 'Sin conexión. Se muestra la última ocupación consultada.'
-      : !liveBoxes ? 'Consultando la ocupación…' : '';
+    const note = boxOffline ? 'Sin conexión. Se muestra la última información consultada.'
+      : !liveBoxes ? 'Consultando los boxes…' : '';
     if (connection.textContent !== note) connection.textContent = note;
-    if (!liveBoxes) return;
+    if (!liveBoxes || !grid.hasAttribute('data-occupancy')) return;
     const now = liveBoxes.serverTime + performance.now() - boxStatusAt;
-    grid.innerHTML = boxFloor(liveBoxes.boxes, box => {
-      const turn = liveBoxes.turns.find(item => item.box === box && item.startAt <= now && item.endAt > now);
+    for (const cell of grid.querySelectorAll('.kitchen-map-box')) {
+      const turn = liveBoxes.turns.find(item => item.box === cell.dataset.id && item.startAt <= now && item.endAt > now);
       let details = 'Disponible ahora';
       if (turn) {
         if (now < turn.countdownAt) {
@@ -3053,10 +3180,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             + ':' + part(Math.floor(seconds / 60) % 60) + ':' + part(seconds % 60);
         }
       }
-      return `<div class="live-box ${turn ? 'occupied' : 'free'}">
-        <strong>${encode(box)}</strong><span>${turn ? 'Ocupado' : 'Libre'}</span><small>${details}</small>
-      </div>`;
-    });
+      cell.classList.toggle('occupied', Boolean(turn));
+      cell.classList.toggle('free', !turn);
+      const state = cell.querySelector('[data-box-state]');
+      const time = cell.querySelector('[data-box-time]');
+      const label = turn ? 'Ocupado' : 'Libre';
+      if (state.textContent !== label) state.textContent = label;
+      if (time.textContent !== details) time.textContent = details;
+    }
   }
 
   async function pollBoxes() {
@@ -3071,6 +3202,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     } finally {
       boxPolling = false;
       paintBoxes();
+      paintBoxOrders();
     }
   }
 
@@ -3130,32 +3262,41 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     }
   }
 
-  function kitchenBoxMap(orders) {
+  function paintBoxOrders() {
+    const details = document.getElementById('kitchen-box-orders');
+    if (!details) return;
     const byBox = new Map(domain.boxes.map(box => [box, []]));
-    for (const order of orders) byBox.get(order.place?.box)?.push(order);
-    const selected = kitchenBox || domain.boxes.find(box => byBox.get(box).length) || domain.boxes[0];
+    for (const order of liveBoxes?.orders || []) byBox.get(order.place.box)?.push(order);
+    const empty = document.getElementById('box-map-empty');
+    if (empty) {
+      const noOrders = ![...byBox.values()].some(orders => orders.length);
+      empty.hidden = !liveBoxes || !noOrders;
+      details.closest('.kitchen-map-layout').hidden = noOrders;
+    }
+    const selection = !empty || byBox.get(kitchenBox)?.length ? kitchenBox : '';
+    const selected = selection || domain.boxes.find(box => byBox.get(box).some(isOpenOrder)) ||
+      domain.boxes.find(box => byBox.get(box).length) || domain.boxes[0];
     const selectedOrders = byBox.get(selected);
-    return `<section class="live-box-map kitchen-box-map" aria-labelledby="kitchen-box-map-heading">
-      <h4 id="kitchen-box-map-heading">Pedidos por box</h4>
-      <p>Elige un box para ver los productos y el estado de cada pedido pendiente de entrega.</p>
-      <div class="kitchen-map-layout">
-        <div>${boxFloor(domain.boxes, box => {
-          const pending = byBox.get(box).length;
-          return `<button type="button" class="live-box kitchen-map-box${pending ? ' has-orders' : ''}" data-do="kitchen-box" data-id="${encode(box)}"
-            aria-pressed="${box === selected}" aria-controls="kitchen-box-orders">
-            <strong>${encode(box)}</strong><span>${pending ? pending + (pending === 1 ? ' pedido' : ' pedidos') : 'Sin pedidos'}</span>
-          </button>`;
-        })}</div>
-        <section id="kitchen-box-orders" class="kitchen-box-orders" aria-labelledby="kitchen-box-orders-heading" aria-live="polite">
-          <h5 id="kitchen-box-orders-heading">${encode(selected)}</h5>
-          ${selectedOrders.length ? selectedOrders.map(order => `<article class="box-order-ticket">
-            <header><strong>Pedido ${encode(order.code)}</strong>${badge(order.status, phaseNames[order.status])}</header>
-            <p class="micro">${dateText(order.place.date)} · ${hour(order.place.start)} · ${encode(order.place.code)}</p>
-            ${orderLines(order)}
-          </article>`).join('') : '<p>Este box no tiene pedidos pendientes de entrega.</p>'}
-        </section>
-      </div>
-    </section>`;
+    for (const cell of mount.querySelectorAll('.kitchen-map-box')) {
+      const orders = byBox.get(cell.dataset.id);
+      const pending = orders.filter(isOpenOrder).length;
+      const count = cell.querySelector('[data-box-count]');
+      const state = pending ? pending + (pending === 1 ? ' pendiente' : ' pendientes') : orders.length ? 'Entregados' : 'Sin pedidos';
+      cell.classList.toggle('has-orders', pending > 0);
+      cell.classList.toggle('box-without-orders', Boolean(empty) && orders.length === 0);
+      cell.setAttribute('aria-pressed', String(cell.dataset.id === selected));
+      if (count.textContent !== state) count.textContent = state;
+    }
+    const content = `<h5 id="kitchen-box-orders-heading">${encode(selected)}</h5>
+      ${selectedOrders.length ? selectedOrders.map(order => `<article class="box-order-ticket">
+        <header><strong>Pedido ${encode(order.code)}</strong>${badge(order.status, phaseNames[order.status])}</header>
+        <p class="micro">${dateText(order.place.date)} · ${hour(order.place.start)} · ${encode(order.place.code)}</p>
+        ${orderLines(order)}
+      </article>`).join('') : '<p>Este box no tiene pedidos en el mapa.</p>'}`;
+    if (details.dataset.rendered !== content) {
+      details.innerHTML = content;
+      details.dataset.rendered = content;
+    }
   }
 
   function kitchenDashboard() {
@@ -3164,7 +3305,6 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const history = orders.filter(order => !isOpenOrder(order));
 
     return dashboardHeader('Bandeja de confitería', 'Prepara y entrega los pedidos enviados por clientes y recepción.') +
-      kitchenBoxMap(pending) +
       '<div class="dashboard-queue">' + kitchenStages.map(([status, title, empty]) => {
         const items = pending.filter(order => order.status === status);
         return `<section class="dashboard-lane" aria-labelledby="lane-${status}">
@@ -3364,8 +3504,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   function dashboardContent() {
     const { role } = session.user;
     if (role === 'client') return clientDashboard();
-    if (role === 'kitchen') return dashboardTabs([['orders', 'Pedidos'], ['inventory', 'Inventario']], 'Confitería') +
-      (tab === 'inventory' ? inventoryDashboard() : kitchenDashboard());
+    if (role === 'kitchen') return dashboardTabs([['box-map', 'Mapa de boxes'], ['inventory', 'Inventario'], ['orders', 'Pedidos']], 'Confitería') +
+      (tab === 'inventory' ? inventoryDashboard() : tab === 'orders' ? kitchenDashboard() :
+        dashboardHeader('Mapa de boxes', 'Consulta los pedidos vinculados a cada turno.') + boxMap(false));
     if (role === 'reception') return dashboardTabs([['bookings', 'Cronograma'], ['verify-qr', 'Verificar QR']], 'Recepción') +
       (tab === 'verify-qr' ? verificationPanel() : receptionDashboard());
 
@@ -3383,6 +3524,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     if (active?.kind === 'profile') content = profileForm();
     if (active?.kind === 'product') content = productForm();
     if (active?.kind === 'restock') content = stockForm(active.id);
+    if (active?.kind === 'remove-product') {
+      content = `<h3 tabindex="-1">¿Eliminar ${encode(active.label)}?</h3>
+        <p>El producto se retirará del inventario y dejará de aparecer en el menú. Los pedidos que ya lo incluyen se conservan.</p>
+        <div class="portal-actions">${button('close', 'Conservar producto')}${button('remove-product', 'Confirmar eliminación', 'danger', active.id)}</div>`;
+    }
     if (active?.kind === 'payment') {
       const isBooking = active.action === 'payment-booking';
       const item = (isBooking ? dashboard.bookings : dashboard.orders).find(record => record.id === active.id);
@@ -3409,18 +3555,46 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     else location.hash = hash;
   }
 
+  function authRoute() {
+    const [path, params] = location.hash.split('?', 2);
+    if (!['#iniciar-sesion', '#crear-cuenta'].includes(path)) return null;
+    return { mode: path === '#crear-cuenta' ? 'register' : 'login', params: new URLSearchParams(params) };
+  }
+
+  function syncAuthRoute() {
+    const route = authRoute();
+    if (!route || session.user || mode === 'verify') return;
+    mode = route.mode;
+    const plan = route.params.get('plan');
+    if (Object.hasOwn(domain.plans, plan)) pendingPlan = plan;
+  }
+
   function updatePage(focus = false) {
     const user = session.user;
-    const redirect = sessionReady && !user && location.hash === '#panel';
-    if (redirect) setHash('#reservar', true);
-    const panelVisible = location.hash === '#panel' && (!sessionReady || Boolean(user));
+    const route = authRoute();
+    const redirect = sessionReady && ((!user && location.hash === '#panel') || (user && Boolean(route)));
+    if (redirect) setHash(user ? '#panel' : '#iniciar-sesion', true);
+    const authVisible = !user && Boolean(authRoute());
+    const panelVisible = authVisible || (location.hash === '#panel' && (!sessionReady || Boolean(user)));
     const changed = panelPage.hidden === panelVisible;
     site.hidden = panelVisible;
     panelPage.hidden = !panelVisible;
+    panelPage.classList.toggle('auth-page', authVisible);
     resumePanel.hidden = !user;
-    const destination = user || panelVisible ? panelHost : signInHost;
+    accountEntry.hidden = Boolean(user);
+    signInHost.hidden = true;
+    const destination = panelVisible || user ? panelHost : signInHost;
     if (mount.parentElement !== destination) destination.append(mount);
-    accountLinks.forEach(link => { link.href = user ? '#panel' : '#reservar'; });
+    accountLinks.forEach(link => {
+      link.href = user ? '#panel' : '#iniciar-sesion';
+      link.target = user ? '_self' : '_blank';
+      link.rel = user ? '' : 'noopener';
+    });
+    planLinks.forEach(link => {
+      link.href = user ? '#panel' : '#iniciar-sesion?plan=' + encodeURIComponent(link.dataset.plan);
+      link.target = user ? '_self' : '_blank';
+      link.rel = user ? '' : 'noopener';
+    });
     skip.href = panelVisible ? '#panel' : '#contenido';
     const title = user?.role === 'client' ? 'Mi CyberBox' : roleNames[user?.role] || 'Mi cuenta';
     document.title = panelVisible ? title + ' · CyberBox' : siteTitle;
@@ -3452,6 +3626,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   window.addEventListener('hashchange', () => {
+    const route = authRoute();
+    if (route && !session.user && mode !== 'verify' && mode !== route.mode) {
+      syncAuthRoute();
+      return render(true);
+    }
     updatePage(true);
     if (panelPage.hidden) stopQrCamera();
     updateAssistant();
@@ -3475,6 +3654,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       (session.user ? panelContent() : loginContent());
     updateAssistant();
     paintBoxes();
+    paintBoxOrders();
     void pollBoxes();
     const history = mount.querySelector('.dashboard-history');
     if (history && historyWasOpen) history.open = true;
@@ -3558,7 +3738,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     if (session.user) {
       await refresh();
       setHash('#panel');
-    } else setHash('#reservar', true);
+    } else setHash('#iniciar-sesion', true);
     render(true);
   }
 
@@ -3783,9 +3963,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     const action = control.dataset.do;
     const id = control.dataset.id;
     if (action === 'kitchen-box') {
-      if (domain.boxes.includes(id)) {
+      if (domain.boxes.includes(id) && document.getElementById('live-boxes')?.contains(control)) {
         kitchenBox = id;
-        render();
+        paintBoxOrders();
       }
       return;
     }
@@ -3798,6 +3978,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
         case 'login-mode':
         case 'register-mode':
           mode = action === 'login-mode' ? 'login' : 'register';
+          setHash(mode === 'login' ? '#iniciar-sesion' : '#crear-cuenta', true);
           break;
         case 'fill': {
           const account = session.accounts.find(a => a.id === id);
@@ -3838,6 +4019,19 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           break;
         case 'add-stock':
           active = { kind: 'restock', id, requestId: requestId() };
+          break;
+        case 'ask-remove-product': {
+          const product = dashboard.products.find(item => item.id === id);
+          if (!product || !['admin', 'kitchen'].includes(session.user?.role)) return;
+          active = { kind: 'remove-product', id, label: productLabel(product) };
+          break;
+        }
+        case 'remove-product':
+          if (active?.kind !== 'remove-product' || active.id !== id) return;
+          await api.send(action, { id, confirmed: true });
+          await refresh();
+          active = null;
+          notice = 'Producto retirado del menú.';
           break;
         case 'order':
           await refresh();
@@ -3907,18 +4101,16 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     heading.scrollIntoView?.({ block: 'nearest' });
   });
 
-  document.querySelectorAll('.choose-plan').forEach(control => {
-    control.addEventListener('click', () => {
+  planLinks.forEach(control => {
+    control.addEventListener('click', event => {
+      if (!session.user) return;
+      event.preventDefault();
       pendingPlan = control.dataset.plan;
       if (session.user && (session.user.role === 'client' || editor())) {
         openBooking(pendingPlan);
-      } else if (session.user) {
+      } else {
         setHash('#panel');
         render(true);
-      } else {
-        notice = 'Inicia sesión para reservar con ' + domain.plans[pendingPlan].name + '.';
-        status(notice);
-        location.hash = 'reservar';
       }
     });
   });
@@ -3940,6 +4132,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     } catch {}
   }, 12000);
 
+  syncAuthRoute();
   updatePage();
   api.send('session').then(async current => {
     session = current;
@@ -3947,6 +4140,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     tab = defaultTab();
     if (session.user) await refresh();
     render(true);
+    const googleError = authRoute()?.params.get('google');
+    if (!session.user && googleError) status(googleError === 'cancelled'
+      ? 'Se canceló el acceso con Google.' : 'No se pudo iniciar sesión con Google. Usa una cuenta de Gmail o intenta de nuevo.', true);
   }).catch(() => {
     sessionReady = true;
     render(true);
