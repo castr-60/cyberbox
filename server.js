@@ -9,12 +9,14 @@ const accounts = require('./dist/demo-accounts');
 const { createAssistant } = require('./assistant');
 const { openStorage } = require('./storage');
 const { createMail } = require('./mail');
+const { createGoogleAuth } = require('./google');
 
 const assistantKey = process.env.OPENAI_API_KEY?.trim();
 const askAssistant = createAssistant(assistantKey);
 
 const demo = process.argv.includes('--demo');
 const mail = demo ? null : createMail(process.env);
+const google = demo ? null : createGoogleAuth(process.env);
 const creatingStaff = process.argv[2] === 'crear-personal';
 const root = path.join(__dirname, 'dist');
 const dataDir = process.env.CYBERBOX_DATA_DIR || path.join(__dirname, 'data');
@@ -134,7 +136,7 @@ async function setSession(req, res, user, database) {
   const token = user ? crypto.randomBytes(32).toString('hex') : '';
   const next = user ? { tokenHash: tokenHash(token), userId: user.id, expiresAt: Date.now() + maxAge * 1000 } : null;
   await database.replaceSession(tokenHash(cookieToken(req)), next);
-  res.setHeader('Set-Cookie', 'cb_session=' + token + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + (user ? maxAge : 0) + (secure ? '; Secure' : ''));
+  res.appendHeader('Set-Cookie', 'cb_session=' + token + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + (user ? maxAge : 0) + (secure ? '; Secure' : ''));
 }
 
 function sessionView(user) {
@@ -143,6 +145,7 @@ function sessionView(user) {
     user: domain.publicUser(user) || null,
     accounts: demo ? accounts : [],
     assistantAI: user?.role === 'client' && Boolean(assistantKey),
+    googleAuth: Boolean(google),
   };
 }
 
@@ -205,10 +208,10 @@ async function handleApi(req, res, action, database) {
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
     const password = typeof input.password === 'string' && input.password.length <= 128 ? input.password : '';
     const user = db.users.find(u => u.email === email);
-    const known = user || dummy;
+    const known = user?.salt && user.hash ? user : dummy;
     const hash = passwordHash(password, known.salt).hash;
     const match = crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(known.hash, 'hex'));
-    if (!user || !match) throw new domain.RuleError('El correo o la contraseña no coinciden.', 401);
+    if (known === dummy || !match) throw new domain.RuleError('El correo o la contraseña no coinciden.', 401);
     await setSession(req, res, user, database);
     return json(res, 200, sessionView(user));
   }
@@ -223,6 +226,31 @@ async function handleApi(req, res, action, database) {
 
   if (['view', 'availability', 'box-status', 'receipt', 'verify-qr'].includes(action)) return json(res, 200, domain.execute(db, actor, action, input, makeId));
   return json(res, 200, await database.transaction(state => domain.execute(state, actor, action, input, makeId, new Date(), demo)));
+}
+
+function redirect(res, location) {
+  res.writeHead(303, { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  res.end();
+}
+
+async function handleGoogle(req, res, url, database) {
+  if (!google || req.method !== 'GET') throw new domain.RuleError('Acceso con Google no disponible.', 404);
+  if (url.pathname === '/api/google/start') {
+    rateLimit(req);
+    const { cookie, location } = google.start();
+    res.appendHeader('Set-Cookie', cookie);
+    return redirect(res, location);
+  }
+  res.appendHeader('Set-Cookie', google.expires);
+  if (url.searchParams.get('error') === 'access_denied') return redirect(res, '/#iniciar-sesion?google=cancelled');
+  try {
+    const profile = await google.profile(url.searchParams, req.headers.cookie);
+    const user = await database.transaction(state => domain.googleClient(state, profile, makeId));
+    await setSession(req, res, user, database);
+  } catch {
+    return redirect(res, '/#iniciar-sesion?google=error');
+  }
+  redirect(res, '/#panel');
 }
 
 function canSendNotice(order, now) {
@@ -323,6 +351,9 @@ async function startServer(database) {
     res.setHeader('Referrer-Policy', 'same-origin');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/api/google/start' || url.pathname === '/api/google/callback') {
+        return await handleGoogle(req, res, url, database);
+      }
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url.pathname.slice(5), database);
       handleStatic(req, res, url);
     } catch (error) {

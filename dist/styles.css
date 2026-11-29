@@ -111,17 +111,17 @@ p { color: var(--muted); }
   right: 0;
   bottom: 34px;
   display: grid;
-  padding: .8rem 1.25rem .9rem;
+  padding: 1rem 1.45rem 1.05rem;
   border: 1px solid #bb9bff65;
   border-left: 2px solid var(--pink);
   border-radius: 3px 9px 9px 3px;
   background: #100d20e5;
   backdrop-filter: blur(10px);
   line-height: 1.2;
-  font-size: .84rem;
+  font-size: .92rem;
   color: var(--muted);
 }
-.hero-rate strong { font-family: var(--display); color: var(--ink); font-size: 2.25rem; line-height: 1; margin-block: .18rem; }
+.hero-rate strong { font-family: var(--display); color: var(--ink); font-size: 2.55rem; line-height: 1; margin-block: .18rem; }
 .rate-caption { font-size: .75rem; color: var(--violet); letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
 .features-line { background: #171128; border-bottom: 1px solid var(--line); }
 .feature-strip { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin-block: 0; padding: 0; }
@@ -307,8 +307,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   .hero-media img { object-position: 76% 63%; }
   .hero-media::after { background: linear-gradient(0deg, #100d20, #100d2020 39%, transparent 75%), linear-gradient(90deg, #100d2050, transparent 65%); }
   .hero h1 { font-size: clamp(4.35rem, 13vw, 6.2rem); }
-  .hero-rate { top: 18px; bottom: auto; padding: .45rem .75rem .5rem; }
-  .hero-rate strong { font-size: 1.75rem; }
+  .hero-rate { top: 18px; bottom: auto; padding: .55rem .9rem .6rem; }
+  .hero-rate strong { font-size: 1.95rem; }
   .hero .lead { margin-top: 1.25rem; }
   .features-line .wrap { width: 100%; }
   .feature-strip { grid-template-columns: repeat(2,1fr); }
@@ -348,6 +348,14 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
 .install-grid { display: grid; grid-template-columns: auto 1fr auto; gap: .9rem 1.35rem; align-items: center; }
 .install-grid img { border: 1px solid var(--line); border-radius: 17px; }
 .install-grid h2 { font-size: clamp(2.28rem, 4vw, 3.65rem); margin-bottom: .35rem; }
+#install-dialog { width:min(660px, calc(100% - 28px)); }
+.install-guide { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.65rem; margin:1rem 0; }
+.install-guide section { padding:.75rem .85rem; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
+.install-guide h3 { margin:0 0 .35rem; font-size:1.12rem; }
+.install-guide li + li { margin-top:.3rem; }
+@media (max-width:580px) {
+  .install-guide { grid-template-columns:minmax(0, 1fr); }
+}
 #install-native { margin-top: 1rem; }
 
 @media (max-width: 900px) {

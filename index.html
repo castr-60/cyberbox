@@ -672,7 +672,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   place-content:center;
 }
 .kitchen-map-box span { font-size:.78rem; line-height:1.2; }
-.kitchen-map-box.box-without-orders { visibility:hidden; }
+.kitchen-map-compact .kitchen-map-box { min-height:46px; padding:.35rem .2rem; overflow-wrap:anywhere; }
+.kitchen-map-compact .kitchen-map-box:not(.has-orders):not([aria-pressed="true"]) { background:var(--bg); }
+@media (min-width:1200px) {
+  .kitchen-map-compact .box-wing .live-box-grid { grid-template-columns:repeat(5, minmax(0, 1fr)); }
+}
 .kitchen-map-box.has-orders { border-color:var(--control); color:var(--violet); }
 .kitchen-map-box:hover { border-color:var(--violet); }
 .kitchen-map-box[aria-pressed="true"] { background:#322347; border-color:var(--violet); color:var(--violet); }
@@ -845,21 +849,21 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
             <p class="price">S/20 <small>/ hora</small></p>
             <p>S/5 por persona si son cuatro.</p>
             <ul><li>Lunes a jueves, 10:00–15:00</li><li>Box privado con PS5</li></ul>
-            <button class="btn outline choose-plan" type="button" data-plan="valle">Elegir Cyber Saver</button>
+            <a class="btn outline choose-plan" href="#iniciar-sesion?plan=valle" target="_blank" rel="noopener" data-plan="valle">Elegir Cyber Saver</a>
           </article>
           <article class="card price-card">
             <p class="tag">Tarifa regular</p><h3>Cyber Classic</h3>
             <p class="price">S/30 <small>/ hora</small></p>
             <p>S/7,50 por persona si son cuatro.</p>
             <ul><li>Horario de 10:00 a 22:00</li><li>Box privado con PS5</li></ul>
-            <button class="btn outline choose-plan" type="button" data-plan="base">Elegir Cyber Classic</button>
+            <a class="btn outline choose-plan" href="#iniciar-sesion?plan=base" target="_blank" rel="noopener" data-plan="base">Elegir Cyber Classic</a>
           </article>
           <article class="card price-card highlight">
             <p class="tag">Paquete grupal</p><h3>Squad Pack</h3>
             <p class="price">S/80 <small>/ 3 horas</small></p>
             <p><strong class="group-price">S/20 por persona</strong> si son cuatro.</p>
             <ul><li>3 horas consecutivas</li><li>S/10 de ahorro frente a 3 horas regulares</li></ul>
-            <button class="btn choose-plan" type="button" data-plan="pack">Elegir Squad Pack</button>
+            <a class="btn choose-plan" href="#iniciar-sesion?plan=pack" target="_blank" rel="noopener" data-plan="pack">Elegir Squad Pack</a>
           </article>
         </div>
       </div>
@@ -1842,6 +1846,11 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   const accounts = window.CyberDemoAccounts;
   const key = 'cyberbox-portal-demo-v1';
   const sessionKey = key + '-session';
+  window.addEventListener('storage', event => {
+    if (event.storageArea === localStorage && event.key === key) {
+      document.dispatchEvent(new Event('cyberbox:data-changed'));
+    }
+  });
   const id = () => {
     if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
     return Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');
@@ -2595,6 +2604,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   let notice = '';
   let noticeMood = '';
   let busy = false;
+  let dashboardPolling = false;
 
   const opt = (value, label, selected) =>
     '<option value="' + encode(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + encode(label) + '</option>';
@@ -3129,7 +3139,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   }
 
   function boxMap(occupancy = true) {
-    return `<section class="live-box-map kitchen-box-map" aria-labelledby="live-box-heading">
+    return `<section class="live-box-map kitchen-box-map${occupancy ? '' : ' kitchen-map-compact'}" aria-labelledby="live-box-heading">
       <div class="live-box-heading">
         <h4 id="live-box-heading">${occupancy ? 'Mapa de boxes ahora' : 'Pedidos por box'}</h4>
         ${occupancy ? '<div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>' : ''}
@@ -3141,7 +3151,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
           <button type="button" class="live-box kitchen-map-box" data-do="kitchen-box" data-id="${encode(box)}"
             aria-pressed="false" aria-controls="kitchen-box-orders">
             <strong>${encode(box)}</strong>${occupancy ? '<span data-box-state></span><small data-box-time></small>' : ''}
-            <span data-box-count></span>
+            <span data-box-count></span><small data-box-orders-state hidden></small>
           </button>`)}</div>
         <section id="kitchen-box-orders" class="kitchen-box-orders" aria-labelledby="kitchen-box-orders-heading" aria-live="polite"></section>
       </div>
@@ -3271,21 +3281,24 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     if (empty) {
       const noOrders = ![...byBox.values()].some(orders => orders.length);
       empty.hidden = !liveBoxes || !noOrders;
-      details.closest('.kitchen-map-layout').hidden = noOrders;
     }
-    const selection = !empty || byBox.get(kitchenBox)?.length ? kitchenBox : '';
-    const selected = selection || domain.boxes.find(box => byBox.get(box).some(isOpenOrder)) ||
+    const selected = kitchenBox || domain.boxes.find(box => byBox.get(box).some(isOpenOrder)) ||
       domain.boxes.find(box => byBox.get(box).length) || domain.boxes[0];
     const selectedOrders = byBox.get(selected);
-    for (const cell of mount.querySelectorAll('.kitchen-map-box')) {
+    const grid = document.getElementById('live-boxes');
+    for (const cell of grid.querySelectorAll('.kitchen-map-box')) {
       const orders = byBox.get(cell.dataset.id);
       const pending = orders.filter(isOpenOrder).length;
       const count = cell.querySelector('[data-box-count]');
-      const state = pending ? pending + (pending === 1 ? ' pendiente' : ' pendientes') : orders.length ? 'Entregados' : 'Sin pedidos';
+      const overview = cell.querySelector('[data-box-orders-state]');
+      const state = pending ? pending + (pending === 1 ? ' pendiente' : ' pendientes') :
+        orders.length ? orders.length + (orders.length === 1 ? ' pedido' : ' pedidos') : 'Sin pedidos';
+      const states = [...new Set(orders.map(order => phaseNames[order.status]))].join(' · ');
       cell.classList.toggle('has-orders', pending > 0);
-      cell.classList.toggle('box-without-orders', Boolean(empty) && orders.length === 0);
       cell.setAttribute('aria-pressed', String(cell.dataset.id === selected));
       if (count.textContent !== state) count.textContent = state;
+      if (overview.textContent !== states) overview.textContent = states;
+      overview.hidden = !states;
     }
     const content = `<h5 id="kitchen-box-orders-heading">${encode(selected)}</h5>
       ${selectedOrders.length ? selectedOrders.map(order => `<article class="box-order-ticket">
@@ -3637,7 +3650,9 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopQrCamera();
+    else syncDashboard();
   });
+  document.addEventListener('cyberbox:data-changed', syncDashboard);
   window.addEventListener('pagehide', stopQrCamera);
   skip.addEventListener('click', event => {
     if (panelPage.hidden) return;
@@ -3649,7 +3664,7 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
     stopQrCamera();
     updatePage(focus);
     const historyWasOpen = mount.querySelector('.dashboard-history')?.open;
-    const focusedBox = document.activeElement?.matches('[data-do="kitchen-box"]') ? document.activeElement.dataset.id : '';
+    const focusedAction = mount.contains(document.activeElement) ? document.activeElement.dataset : {};
     mount.innerHTML = '<p class="portal-status status mascot-status" role="status" id="portal-status"></p>' +
       (session.user ? panelContent() : loginContent());
     updateAssistant();
@@ -3663,8 +3678,8 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
       const heading = mount.querySelector('h3[tabindex]') || mount.querySelector('.portal-intro h3, .portal-account strong');
       heading?.setAttribute('tabindex', '-1');
       heading?.focus({ preventScroll: true });
-    } else if (focusedBox) [...mount.querySelectorAll('[data-do="kitchen-box"]')]
-      .find(control => control.dataset.id === focusedBox)?.focus({ preventScroll: true });
+    } else if (focusedAction.do) [...mount.querySelectorAll('[data-do]')]
+      .find(control => control.dataset.do === focusedAction.do && control.dataset.id === focusedAction.id)?.focus({ preventScroll: true });
   }
 
   async function refresh() {
@@ -4119,18 +4134,26 @@ dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px;
   setInterval(pollBoxes, 5000);
   setInterval(pollSlot, 5000);
 
-  setInterval(async () => {
+  function syncDashboard() {
+    void pollBoxes();
+    void refreshDashboard();
+  }
+
+  async function refreshDashboard() {
     const focused = document.activeElement;
-    const editing = mount.contains(focused) && focused.matches('input,select,button,textarea,a') && !focused.matches('[data-do="kitchen-box"]');
-    if (!session.user || active || busy || (tab === 'verify-qr' && editor()) || editing) return;
-    if (!['admin', 'kitchen', 'reception'].includes(session.user.role)) return;
+    const editing = mount.contains(focused) && focused.matches('input,select,textarea');
+    if (!session.user || panelPage.hidden || active || busy || dashboardPolling || (tab === 'verify-qr' && editor()) || editing) return;
+    dashboardPolling = true;
     const before = JSON.stringify(dashboard);
     const userId = session.user.id;
     try {
       await refresh();
-      if (session.user?.id === userId && !active && !busy && before !== JSON.stringify(dashboard)) render();
+      if (session.user?.id === userId && !panelPage.hidden && !active && !busy && before !== JSON.stringify(dashboard)) render();
     } catch {}
-  }, 12000);
+    finally { dashboardPolling = false; }
+  }
+
+  setInterval(refreshDashboard, 12000);
 
   syncAuthRoute();
   updatePage();

@@ -4,6 +4,11 @@
   const accounts = window.CyberDemoAccounts;
   const key = 'cyberbox-portal-demo-v1';
   const sessionKey = key + '-session';
+  window.addEventListener('storage', event => {
+    if (event.storageArea === localStorage && event.key === key) {
+      document.dispatchEvent(new Event('cyberbox:data-changed'));
+    }
+  });
   const id = () => {
     if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
     return Array.from(crypto.getRandomValues(new Uint8Array(20)), b => b.toString(16).padStart(2, '0')).join('');

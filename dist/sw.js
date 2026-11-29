@@ -1,10 +1,10 @@
 'use strict';
 
 const cachePrefix = 'cyberbox-shell-';
-const shellCache = cachePrefix + 'v10';
+const shellCache = cachePrefix + 'v14';
 const assets = [
-  './index.html', './styles.css?v=11', './portal.css?v=11', './app.js?v=11', './chat.js?v=11', './install.js',
-  './domain.js?v=11', './transport.js?v=9', './portal.js?v=11', './receipt-tools.js?v=9', './receipt.js?v=9', './manifest.webmanifest?v=7',
+  './index.html', './styles.css?v=14', './portal.css?v=15', './app.js?v=11', './chat.js?v=13', './install.js',
+  './domain.js?v=14', './transport.js?v=9', './portal.js?v=15', './receipt-tools.js?v=9', './receipt.js?v=13', './manifest.webmanifest?v=7',
   './assets/cyberbox-logo.png?v=7', './assets/cyberbox-icon.png?v=7',
   './assets/app-icon-192.png?v=7', './assets/app-icon-512.png?v=7', './assets/app-maskable-512.png?v=7',
   './assets/apple-touch-icon.png?v=7', './assets/barlow-condensed-800.woff2',

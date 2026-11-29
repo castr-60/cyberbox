@@ -135,6 +135,33 @@
     return { user };
   }
 
+  function googleClient(state, profile, makeId) {
+    const sub = typeof profile?.sub === 'string' ? profile.sub : '';
+    const email = typeof profile?.email === 'string' ? profile.email.trim().toLowerCase() : '';
+    requireRule(/^[\w-]{1,255}$/.test(sub) && email.length <= 180 && /^[^\s@]+@gmail\.com$/.test(email) &&
+      profile.email_verified === true, 'Usa una cuenta de Gmail verificada.', 403);
+    const linked = state.users.find(user => user.googleSub === sub);
+    if (linked) {
+      requireRule(linked.role === 'client' && linked.email === email, 'No se pudo acceder con esta cuenta.', 403);
+      return linked;
+    }
+    const existing = state.users.find(user => user.email === email);
+    if (existing) {
+      requireRule(existing.role === 'client' && existing.emailVerified && !existing.googleSub,
+        'No se pudo vincular esta cuenta de Gmail.', 403);
+      existing.googleSub = sub;
+      return existing;
+    }
+    const firstName = clean(profile.given_name);
+    const lastName = clean(profile.family_name);
+    const identity = nameLike(firstName) && nameLike(lastName) ? { firstName, lastName, name: firstName + ' ' + lastName }
+      : { name: 'Cliente de CyberBox' };
+    const user = { id: makeId(), customerId: nextCustomerId(state.users), role: 'client',
+      email, emailVerified: true, googleSub: sub, ...identity };
+    state.users.push(user);
+    return user;
+  }
+
   function customerIdentity(user) {
     return user && { customerId: user.customerId, firstName: user.firstName, lastName: user.lastName, name: user.name };
   }
@@ -153,25 +180,33 @@
     return typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value.trim())) ? Number(value) : NaN;
   }
 
+  const productLabel = item => item.brand ? item.name + ' · ' + item.brand : item.name;
+
   function newProduct(state, input, makeId) {
-    const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
+    const name = clean(input.name);
+    const brand = clean(input.brand);
     requireRule(name.length >= 2 && name.length <= 80, 'Escribe un nombre de producto de 2 a 80 caracteres.');
-    requireRule(!state.products.some(item => item.name.toLocaleLowerCase('es-PE') === name.toLocaleLowerCase('es-PE')),
-      'Ya existe un producto con ese nombre.', 409);
+    requireRule((input.brand == null || typeof input.brand === 'string') && brand.length <= 60,
+      'Escribe una marca de hasta 60 caracteres o deja el campo vacío.');
+    const compare = value => value.normalize('NFC').toLocaleLowerCase('es-PE');
+    const normalizedName = compare(name);
+    const normalizedBrand = compare(brand);
+    requireRule(!state.products.some(item => !item.removed && compare(item.name) === normalizedName && compare(clean(item.brand)) === normalizedBrand),
+      'Ya existe un producto con ese nombre y esa marca.', 409);
     const amount = typeof input.price === 'string' || typeof input.price === 'number' ? String(input.price).trim() : '';
     requireRule(/^\d+(?:[.,]\d{1,2})?$/.test(amount), 'Ingresa un precio en soles con hasta dos decimales.');
     const price = Math.round(Number(amount.replace(',', '.')) * 100);
     requireRule(Number.isSafeInteger(price * maxPerProduct) && price > 0, 'El precio del producto debe ser mayor que cero y válido.');
     const stock = stockValue(input.stock);
     requireRule(Number.isSafeInteger(stock) && stock >= 0, 'Ingresa un stock de cero o más unidades enteras.');
-    const product = { id: makeId(), name, price, stock };
+    const product = { id: makeId(), name, ...(brand ? { brand } : {}), price, stock };
     state.products.push(product);
     return product;
   }
 
   function restock(state, input) {
     const product = state.products.find(item => item.id === input.id);
-    requireRule(product, 'No se encontró el producto.', 404);
+    requireRule(product && !product.removed, 'No se encontró el producto.', 404);
     requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80,
       'Vuelve a revisar la reposición.');
     if (state.stockChanges.some(change => change.productId === product.id && change.requestId === input.requestId)) return product;
@@ -192,6 +227,14 @@
         product.stock = stock;
       }
     }
+  }
+
+  function removeProduct(state, input) {
+    requireRule(input.confirmed === true, 'Confirma la eliminación del producto.');
+    const product = state.products.find(item => item.id === input.id);
+    requireRule(product, 'No se encontró el producto.', 404);
+    product.removed = true;
+    return { id: product.id, name: product.name, brand: product.brand };
   }
 
   function limaClock(now = new Date()) {
@@ -258,17 +301,21 @@
       409, 'SLOT_UNAVAILABLE');
   }
 
-  function basket(quantities, catalog = menu) {
+  function basket(quantities, catalog = menu, showStock = true) {
     requireRule(quantities && typeof quantities === 'object' && !Array.isArray(quantities), 'Revisa las cantidades de tu pedido.');
     const lines = [];
     for (const [id, count] of Object.entries(quantities)) {
       requireRule(Number.isInteger(count) && count >= 0 && count <= maxPerProduct, 'Elige de 0 a 10 unidades por producto.');
       if (!count) continue;
       const product = catalog.find(item => item.id === id);
-      requireRule(product, 'Un producto ya no está disponible. Revisa el menú.', 409, 'STOCK_UNAVAILABLE');
-      requireRule(product.stock === undefined || product.stock >= count,
-        'Solo quedan ' + product.stock + ' unidades de ' + product.name + '. Revisa tu pedido.', 409, 'STOCK_UNAVAILABLE');
-      lines.push({ id, name: product.name, price: product.price, count });
+      requireRule(product && !product.removed, 'Un producto ya no está disponible. Revisa el menú.', 409, 'STOCK_UNAVAILABLE');
+      requireRule(product.available !== false && (product.stock === undefined || product.stock >= count),
+        showStock && product.stock !== undefined
+          ? 'Solo quedan ' + product.stock + ' unidades de ' + productLabel(product) + '. Revisa tu pedido.'
+          : 'La cantidad solicitada de ' + productLabel(product) + ' no está disponible. Reduce la cantidad o elige otro producto.',
+        409, 'STOCK_UNAVAILABLE');
+      const { name, brand, price } = product;
+      lines.push({ id, name, ...(brand ? { brand } : {}), price, count });
     }
     requireRule(Number.isSafeInteger(foodTotal(lines)), 'El total del pedido es demasiado alto.');
     return lines;
@@ -354,15 +401,33 @@
     };
   }
 
-  function boxStatus(bookings, now = new Date()) {
+  function orderPlace(booking) {
+    const { code, box, date, start } = booking;
+    return { code, box, date, start };
+  }
+
+  function boxOrders(state, date) {
+    const bookings = new Map(state.bookings.filter(booking => booking.status === 'confirmed').map(booking => [booking.id, booking]));
+    return state.orders.filter(order => {
+      const booking = bookings.get(order.bookingId);
+      return booking && order.status !== 'cancelled' && (order.status !== 'delivered' || booking.date >= date);
+    }).map(({ code, status, lines, bookingId }) => ({
+      code, status, lines: lines.map(({ name, brand, count }) => ({ name, ...(brand ? { brand } : {}), count })),
+      place: orderPlace(bookings.get(bookingId)),
+    }));
+  }
+
+  function boxStatus(state, actor, now) {
     const date = limaClock(now).date;
-    const turns = bookings.filter(item => item.status === 'confirmed' && item.date === date).map(item => {
+    const staff = actor.role !== 'client';
+    const turns = state.bookings.filter(item => item.status === 'confirmed' && item.date === date &&
+      (staff || item.owner === actor.id)).map(item => {
       const { startAt, endAt } = turnTiming(item);
       const registered = Date.parse(item.created);
       const countdownAt = Math.max(startAt, Number.isFinite(registered) ? registered + 10 * 60_000 : startAt);
       return { box: item.box, startAt, endAt, countdownAt };
     });
-    return { serverTime: now.getTime(), boxes, turns };
+    return { serverTime: now.getTime(), boxes, turns, ...(staff ? { orders: boxOrders(state, date) } : {}) };
   }
 
   function view(state, actor, now) {
@@ -381,14 +446,15 @@
         return {
           id: o.id, code: o.code, lines: o.lines, amount: o.amount, bookingId: o.bookingId, source: o.source,
           included: o.included, status: o.status, payment: o.payment, created: o.created, readyNotice: o.readyNotice?.status,
-          customer: o.client || customerIdentity(customer), customerName: o.client?.name || customer?.name, place: reservation && {
-            code: reservation.code, box: reservation.box, date: reservation.date, start: reservation.start,
-          },
+          customer: o.client || customerIdentity(customer), customerName: o.client?.name || customer?.name, place: reservation && orderPlace(reservation),
         };
       });
+    const listed = state.products.filter(product => !product.removed);
+    const products = role === 'client' ? listed.map(({ id, name, brand, price, stock }) =>
+      ({ id, name, ...(brand ? { brand } : {}), price, available: stock > 0 })) : listed;
     return {
-      user: publicUser(actor), bookings, orders, products: state.products,
-      boxStatus: canSeeBookings || role === 'client' ? boxStatus(state.bookings, now) : null,
+      user: publicUser(actor), bookings, orders, products,
+      boxStatus: boxStatus(state, actor, now),
     };
   }
 
@@ -421,8 +487,8 @@
       case 'verify-qr':
         return verifyReservation(state, actor, input.code, now);
       case 'box-status':
-        requireRule(reception || client, 'Tu cuenta no tiene acceso al mapa de boxes.', 403);
-        return boxStatus(state.bookings, now);
+        requireRule(reception || client || role === 'kitchen', 'Tu cuenta no tiene acceso al mapa de boxes.', 403);
+        return boxStatus(state, actor, now);
       case 'profile': {
         requireRule(client, 'Solo los clientes pueden completar esta identificación.', 403);
         const user = state.users.find(item => item.id === actor.id);
@@ -430,8 +496,10 @@
         return publicUser(user);
       }
       case 'create-product':
+      case 'remove-product':
       case 'restock': {
         requireRule(canManageProducts(actor), 'Solo confitería y administración pueden gestionar el inventario.', 403);
+        if (action === 'remove-product') return removeProduct(state, input);
         return action === 'create-product' ? newProduct(state, input, makeId) : restock(state, input);
       }
       case 'availability': {
@@ -458,7 +526,7 @@
         const attendees = attendeeValues(input.attendees, players);
         const start = Number(input.start);
         checkSlot(state.bookings, settings, start, input.box, now);
-        const lines = basket(input.items || {}, state.products);
+        const lines = basket(input.items || {}, state.products, !client);
         const pay = payment(input.method);
         const rent = boxTotal(settings.plan, settings.hours);
         const food = foodTotal(lines);
@@ -515,7 +583,7 @@
         requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80, 'Vuelve a revisar el pedido.');
         const previous = state.orders.find(o => o.owner === owner && o.requestId === input.requestId);
         if (previous) return previous;
-        const lines = basket(input.items || {}, state.products);
+        const lines = basket(input.items || {}, state.products, !client);
         requireRule(lines.length, 'Añade al menos un snack o bebida.');
         const identity = requireProfile(state.users.find(user => user.id === owner));
         const record = orderRecord(state, owner, identity, lines, payment(input.method), linked?.id || null, false, client ? 'client' : 'reception', now, makeId);
@@ -548,9 +616,9 @@
   }
 
   const api = {
-    boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal,
+    boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal, productLabel,
     upgradeState, emptyState, profileValues, attendeeValues, registrationValues, beginRegistration, finishRegistration,
-    publicUser, execute,
+    publicUser, googleClient, execute,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CyberDomain = api;

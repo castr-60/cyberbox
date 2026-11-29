@@ -6,11 +6,15 @@
   const panelPage = document.getElementById('panel');
   const panelHost = document.getElementById('panel-content');
   const signInHost = document.getElementById('sign-in-host');
+  const accountEntry = document.getElementById('account-entry');
   const resumePanel = document.getElementById('resume-panel');
   const skip = document.getElementById('skip-link');
-  const accountLinks = site.querySelectorAll('a[href="#reservar"]');
+  const accountLinks = site.querySelectorAll('a[href="#reservar"], .nav-book');
+  const planLinks = site.querySelectorAll('.choose-plan');
+  const authMascot = document.getElementById('auth-mascot-template').innerHTML;
   const siteTitle = document.title;
   const domain = window.CyberDomain;
+  const { productLabel } = domain;
   const api = window.CyberTransport;
   const money = value => 'S/ ' + (value / 100).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const hour = value => String(value).padStart(2, '0') + ':00';
@@ -24,6 +28,11 @@
     delivered: 'Entregado', cancelled: 'Anulado',
   };
   const next = { received: 'preparing', preparing: 'ready', ready: 'delivered' };
+  const kitchenStages = [
+    ['received', 'Por preparar', 'Los pedidos nuevos aparecerán aquí.'],
+    ['preparing', 'En preparación', 'No hay pedidos en preparación.'],
+    ['ready', 'Listos para entregar', 'No hay pedidos listos.'],
+  ];
   const readyNoticeLabels = {
     pending: 'Aviso por correo pendiente', sent: 'Aviso enviado al correo registrado',
     simulated: 'Aviso por correo simulado', unavailable: 'Aviso sin correo verificado', failed: 'No se pudo enviar el aviso',
@@ -53,9 +62,11 @@
   let active = null;
   let pendingPlan = 'base';
   let filterDate = '';
+  let kitchenBox = '';
   let notice = '';
   let noticeMood = '';
   let busy = false;
+  let dashboardPolling = false;
 
   const opt = (value, label, selected) =>
     '<option value="' + encode(value) + '"' + (String(value) === String(selected) ? ' selected' : '') + '>' + encode(label) + '</option>';
@@ -80,10 +91,11 @@
     const demo = session.mode?.startsWith('demo');
     if (mode === 'verify' && verification) return `
       <div class="portal-login">
-        <div class="portal-intro"><h3>Verifica tu correo</h3>
+        <div class="portal-intro auth-intro"><h3>Verifica tu correo</h3>
           <p>Los códigos vencen a los 10 minutos.</p>
           ${verification.demoCode ? '<p class="portal-note">Código de demostración · <strong data-demo-code>'
             + encode(verification.demoCode) + '</strong></p>' : '<p>Enviamos un código a ' + encode(verification.email) + '.</p>'}
+          ${authMascot}
         </div>
         <form class="portal-form" data-form="verify-registration">
           ${field('Código de 6 dígitos', '<input name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" maxlength="6" required>')}
@@ -94,6 +106,11 @@
       button('login-mode', 'Iniciar sesión', register ? 'outline' : ''),
       button('register-mode', 'Crear cuenta de cliente', register ? '' : 'outline'),
     ].join('');
+    const googleLabel = register ? 'Registrarme con Google' : 'Iniciar sesión con Google';
+    const google = session.googleAuth
+      ? '<a class="btn outline google-access" href="api/google/start">' + googleLabel + '</a>'
+      : '<button class="btn outline google-access" type="button" disabled>' + googleLabel + '</button>' +
+        '<p class="micro">El acceso con Gmail se habilita en el servidor de CyberBox.</p>';
     const credentials = session.accounts.length ? `
       <details class="demo-access">
         <summary>Ver accesos de demostración</summary>
@@ -104,10 +121,10 @@
       </details>` : '';
     return `
       <div class="portal-login">
-        <div class="portal-intro">
-          <h3>Tu cuenta de CyberBox</h3>
-          <p>Inicia sesión para elegir un turno para tu grupo, revisar el importe y enviar pedidos a confitería.</p>
-          <p>El personal inicia sesión con la cuenta de su puesto.</p>
+        <div class="portal-intro auth-intro">
+          <h3>${register ? 'Crea tu cuenta' : 'Bienvenido a CyberBox'}</h3>
+          <p>Reserva un box para tu grupo, pide snacks y revisa tu próxima partida.</p>
+          ${authMascot}
           ${demo ? '<p class="portal-note">' + (session.mode === 'demo-local'
             ? 'Demo local. Usa datos ficticios. Los cambios se comparten en este navegador al cambiar de cuenta.'
             : 'Demo con servidor. Usa datos ficticios. Las reservas y pedidos se comparten entre las cuentas de prueba.') + '</p>' : ''}
@@ -121,6 +138,7 @@
             ${register ? '<p class="micro">Usa Gmail, Hotmail, Outlook o Yahoo y una contraseña de al menos 10 caracteres.</p>' : ''}
             ${submit(register ? 'Solicitar código' : 'Entrar a CyberBox')}
           </form>
+          <div class="auth-options">${google}</div>
         </div>
       </div>${credentials}`;
   }
@@ -218,23 +236,32 @@
       </form>`;
   }
 
+  function orderLimit(item) {
+    if (editor()) return Math.min(maxOrderQuantity, item.stock);
+    return (item.available ?? item.stock > 0) ? maxOrderQuantity : 0;
+  }
+
   function menuFields(items) {
     if (!dashboard.products.length) return '<p class="portal-note">Confitería aún no tiene productos.</p>';
-    return '<div class="portal-menu">' + dashboard.products.map(item => `
+    return '<div class="portal-menu">' + dashboard.products.map(item => {
+      const limit = orderLimit(item);
+      const availability = limit ? (editor() ? item.stock + ' disponibles' : 'Disponible') : 'Agotado';
+      return `
       <label class="field">
-        <span><strong>${encode(item.name)}</strong> <small>${money(item.price)} c/u · ${item.stock ? item.stock + ' disponibles' : 'Agotado'}</small></span>
-        <input type="number" min="0" max="${Math.min(maxOrderQuantity, item.stock)}" step="1" name="${encode(item.id)}"
-          ${item.stock ? 'required' : 'disabled'} value="${item.stock ? Number(items[item.id] || 0) : 0}">
-      </label>`).join('') + '</div>';
+        <span><strong>${encode(productLabel(item))}</strong> <small>${money(item.price)} c/u · ${availability}</small></span>
+        <input type="number" min="0" max="${limit}" step="1" name="${encode(item.id)}"
+          ${limit ? 'required' : 'disabled'} value="${limit ? Number(items[item.id] || 0) : 0}">
+      </label>`;
+    }).join('') + '</div>';
   }
 
   function currentBasket(items) {
-    return domain.basket(items, dashboard.products);
+    return domain.basket(items, dashboard.products, editor());
   }
 
   function fitStock(items) {
     return Object.fromEntries(dashboard.products.map(item =>
-      [item.id, Math.min(items[item.id] || 0, item.stock, maxOrderQuantity)]));
+      [item.id, Math.min(items[item.id] || 0, orderLimit(item))]));
   }
 
   function paymentFields(method, hasBox) {
@@ -253,7 +280,7 @@
     const linked = f.bookingId && dashboard.bookings.find(item => item.id === f.bookingId);
     const rent = isBooking ? domain.boxTotal(f.plan, f.hours) : 0;
     const costLines = lines.map(item =>
-      '<div><dt>' + item.count + ' × ' + encode(item.name) + '</dt><dd>' + money(item.price * item.count) + '</dd></div>').join('');
+      '<div><dt>' + item.count + ' × ' + encode(productLabel(item)) + '</dt><dd>' + money(item.price * item.count) + '</dd></div>').join('');
     return `<aside class="portal-receipt">
       <h4>Resumen del importe</h4>
       ${isBooking ? `<p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + Number(f.hours))}<br>
@@ -372,6 +399,10 @@
       </article>`;
   }
 
+  const orderLineText = item => item.count + ' × ' + productLabel(item);
+  const orderLines = order => '<ul class="order-lines">' +
+    order.lines.map(item => '<li>' + encode(orderLineText(item)) + '</li>').join('') + '</ul>';
+
   function orderCard(order) {
     const allowsKitchen = ['admin', 'kitchen'].includes(session.user.role);
     const origin = order.source === 'reception' ? 'Recepción' : 'Cliente';
@@ -385,7 +416,7 @@
         <div class="portal-record-head"><h4>Pedido ${order.code}</h4>${badge(order.status, phaseNames[order.status])}</div>
         <p>${encode(location)}${allowsKitchen ? ' · ' + origin : ''}</p>
         ${order.customer ? '<p>' + encode(customerLabel(order.customer)) + '</p>' : ''}
-        <ul class="order-lines">${order.lines.map(item => '<li>' + item.count + ' × ' + encode(item.name) + '</li>').join('')}</ul>
+        ${orderLines(order)}
         <div class="record-money"><span>${order.included ? 'Incluido en la reserva' : 'Total de pedido'}</span><strong>${money(order.amount)}</strong></div>
         ${badge(order.payment.status, paymentNames[order.payment.status])}
         ${order.readyNotice ? '<p class="micro">' + readyNoticeLabels[order.readyNotice] + '</p>' : ''}
@@ -399,7 +430,7 @@
   const isOpenOrder = order => !['delivered', 'cancelled'].includes(order.status);
   const byTurn = (a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.box.localeCompare(b.box, 'es', { numeric: true });
   const byNewest = (a, b) => b.created.localeCompare(a.created);
-  const defaultTab = () => ({ admin: 'overview', kitchen: 'orders', client: 'general' }[session.user?.role] || 'bookings');
+  const defaultTab = () => ({ admin: 'overview', kitchen: 'box-map', client: 'general' }[session.user?.role] || 'bookings');
 
   function dashboardHeader(title, description, actions = '') {
     return `<div class="dashboard-heading">
@@ -526,25 +557,31 @@
   }
 
   function inventoryDashboard() {
-    const products = [...dashboard.products].sort((a, b) => a.name.localeCompare(b.name, 'es-PE'));
+    const products = [...dashboard.products].sort((a, b) => productLabel(a).localeCompare(productLabel(b), 'es-PE'));
     return dashboardHeader('Inventario de confitería', 'Consulta las existencias, registra productos y repón unidades.',
       button('new-product', 'Agregar producto', '')) +
       stats([[products.length, 'Productos'], [products.filter(item => item.stock > 0).length, 'Con stock'],
         [products.filter(item => item.stock === 0).length, 'Agotados']]) +
       records(products, item => `
         <article class="portal-record">
-          <div class="portal-record-head"><h4>${encode(item.name)}</h4>
+          <div class="portal-record-head"><h4>${encode(productLabel(item))}</h4>
             ${badge(item.stock ? 'confirmed' : 'cancelled', item.stock ? 'Disponible' : 'Agotado')}</div>
           <p>Precio unitario · ${money(item.price)}</p>
           <p>Stock actual · <strong>${item.stock}</strong></p>
-          ${button('add-stock', 'Reponer stock', 'outline', item.id)}
+          <div class="portal-actions">
+            ${button('add-stock', 'Reponer stock', 'outline', item.id)}
+            ${button('ask-remove-product', 'Eliminar producto', 'ghost', item.id)}
+          </div>
         </article>`, 'Agrega un producto para comenzar.');
   }
 
   function productForm() {
     return `<h3 tabindex="-1">Agregar producto</h3>
       <form class="portal-form" data-form="create-product">
-        ${field('Nombre del producto', '<input name="name" maxlength="80" required>')}
+        <div class="portal-fields">
+          ${field('Nombre del producto', '<input name="name" maxlength="80" placeholder="Ej. Agua" required>')}
+          ${field('Marca (opcional)', '<input name="brand" maxlength="60" placeholder="Ej. San Luis">')}
+        </div>
         <div class="portal-fields">
           ${field('Precio unitario en soles', '<input name="price" inputmode="decimal" placeholder="6,50" required>')}
           ${field('Stock inicial en unidades', '<input name="stock" type="number" min="0" step="1" required>')}
@@ -556,20 +593,30 @@
   function stockForm(id) {
     const product = dashboard.products.find(item => item.id === id);
     return `<h3 tabindex="-1">Reponer stock</h3>
-      <p>${encode(product.name)} · ${product.stock} unidades en stock</p>
+      <p>${encode(productLabel(product))} · ${product.stock} unidades en stock</p>
       <form class="portal-form" data-form="restock">
         ${field('Unidades que quieres agregar', '<input name="quantity" type="number" min="1" step="1" required>')}
         <div class="portal-actions">${button('close', 'Cancelar')}${submit('Agregar unidades')}</div>
       </form>`;
   }
 
-  function boxMap() {
-    return `<section class="live-box-map" aria-labelledby="live-box-heading">
+  function boxMap(occupancy = true) {
+    return `<section class="live-box-map kitchen-box-map${occupancy ? '' : ' kitchen-map-compact'}" aria-labelledby="live-box-heading">
       <div class="live-box-heading">
-        <h4 id="live-box-heading">Mapa de boxes ahora</h4>
-        <div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>
+        <h4 id="live-box-heading">${occupancy ? 'Mapa de boxes ahora' : 'Pedidos por box'}</h4>
+        ${occupancy ? '<div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>' : ''}
       </div>
-      <div id="live-boxes"></div>
+      <p>Selecciona un box para consultar sus pedidos y sus estados.</p>
+      ${occupancy ? '' : '<p class="dashboard-empty" id="box-map-empty" hidden>No hay pedidos vinculados a boxes para mostrar.</p>'}
+      <div class="kitchen-map-layout">
+        <div id="live-boxes" ${occupancy ? 'data-occupancy' : ''}>${boxFloor(domain.boxes, box => `
+          <button type="button" class="live-box kitchen-map-box" data-do="kitchen-box" data-id="${encode(box)}"
+            aria-pressed="false" aria-controls="kitchen-box-orders">
+            <strong>${encode(box)}</strong>${occupancy ? '<span data-box-state></span><small data-box-time></small>' : ''}
+            <span data-box-count></span><small data-box-orders-state hidden></small>
+          </button>`)}</div>
+        <section id="kitchen-box-orders" class="kitchen-box-orders" aria-labelledby="kitchen-box-orders-heading" aria-live="polite"></section>
+      </div>
       <p class="micro" id="live-box-connection" role="status"></p>
     </section>`;
   }
@@ -585,13 +632,13 @@
     const grid = document.getElementById('live-boxes');
     if (!grid || panelPage.hidden) return;
     const connection = document.getElementById('live-box-connection');
-    const note = boxOffline ? 'Sin conexión. Se muestra la última ocupación consultada.'
-      : !liveBoxes ? 'Consultando la ocupación…' : '';
+    const note = boxOffline ? 'Sin conexión. Se muestra la última información consultada.'
+      : !liveBoxes ? 'Consultando los boxes…' : '';
     if (connection.textContent !== note) connection.textContent = note;
-    if (!liveBoxes) return;
+    if (!liveBoxes || !grid.hasAttribute('data-occupancy')) return;
     const now = liveBoxes.serverTime + performance.now() - boxStatusAt;
-    grid.innerHTML = boxFloor(liveBoxes.boxes, box => {
-      const turn = liveBoxes.turns.find(item => item.box === box && item.startAt <= now && item.endAt > now);
+    for (const cell of grid.querySelectorAll('.kitchen-map-box')) {
+      const turn = liveBoxes.turns.find(item => item.box === cell.dataset.id && item.startAt <= now && item.endAt > now);
       let details = 'Disponible ahora';
       if (turn) {
         if (now < turn.countdownAt) {
@@ -605,10 +652,14 @@
             + ':' + part(Math.floor(seconds / 60) % 60) + ':' + part(seconds % 60);
         }
       }
-      return `<div class="live-box ${turn ? 'occupied' : 'free'}">
-        <strong>${encode(box)}</strong><span>${turn ? 'Ocupado' : 'Libre'}</span><small>${details}</small>
-      </div>`;
-    });
+      cell.classList.toggle('occupied', Boolean(turn));
+      cell.classList.toggle('free', !turn);
+      const state = cell.querySelector('[data-box-state]');
+      const time = cell.querySelector('[data-box-time]');
+      const label = turn ? 'Ocupado' : 'Libre';
+      if (state.textContent !== label) state.textContent = label;
+      if (time.textContent !== details) time.textContent = details;
+    }
   }
 
   async function pollBoxes() {
@@ -623,6 +674,7 @@
     } finally {
       boxPolling = false;
       paintBoxes();
+      paintBoxOrders();
     }
   }
 
@@ -682,18 +734,54 @@
     }
   }
 
+  function paintBoxOrders() {
+    const details = document.getElementById('kitchen-box-orders');
+    if (!details) return;
+    const byBox = new Map(domain.boxes.map(box => [box, []]));
+    for (const order of liveBoxes?.orders || []) byBox.get(order.place.box)?.push(order);
+    const empty = document.getElementById('box-map-empty');
+    if (empty) {
+      const noOrders = ![...byBox.values()].some(orders => orders.length);
+      empty.hidden = !liveBoxes || !noOrders;
+    }
+    const selected = kitchenBox || domain.boxes.find(box => byBox.get(box).some(isOpenOrder)) ||
+      domain.boxes.find(box => byBox.get(box).length) || domain.boxes[0];
+    const selectedOrders = byBox.get(selected);
+    const grid = document.getElementById('live-boxes');
+    for (const cell of grid.querySelectorAll('.kitchen-map-box')) {
+      const orders = byBox.get(cell.dataset.id);
+      const pending = orders.filter(isOpenOrder).length;
+      const count = cell.querySelector('[data-box-count]');
+      const overview = cell.querySelector('[data-box-orders-state]');
+      const state = pending ? pending + (pending === 1 ? ' pendiente' : ' pendientes') :
+        orders.length ? orders.length + (orders.length === 1 ? ' pedido' : ' pedidos') : 'Sin pedidos';
+      const states = [...new Set(orders.map(order => phaseNames[order.status]))].join(' · ');
+      cell.classList.toggle('has-orders', pending > 0);
+      cell.setAttribute('aria-pressed', String(cell.dataset.id === selected));
+      if (count.textContent !== state) count.textContent = state;
+      if (overview.textContent !== states) overview.textContent = states;
+      overview.hidden = !states;
+    }
+    const content = `<h5 id="kitchen-box-orders-heading">${encode(selected)}</h5>
+      ${selectedOrders.length ? selectedOrders.map(order => `<article class="box-order-ticket">
+        <header><strong>Pedido ${encode(order.code)}</strong>${badge(order.status, phaseNames[order.status])}</header>
+        <p class="micro">${dateText(order.place.date)} · ${hour(order.place.start)} · ${encode(order.place.code)}</p>
+        ${orderLines(order)}
+      </article>`).join('') : '<p>Este box no tiene pedidos en el mapa.</p>'}`;
+    if (details.dataset.rendered !== content) {
+      details.innerHTML = content;
+      details.dataset.rendered = content;
+    }
+  }
+
   function kitchenDashboard() {
     const orders = [...dashboard.orders].sort(byNewest);
-    const stages = [
-      ['received', 'Por preparar', 'Los pedidos nuevos aparecerán aquí.'],
-      ['preparing', 'En preparación', 'No hay pedidos en preparación.'],
-      ['ready', 'Listos para entregar', 'No hay pedidos listos.'],
-    ];
+    const pending = orders.filter(isOpenOrder);
     const history = orders.filter(order => !isOpenOrder(order));
 
     return dashboardHeader('Bandeja de confitería', 'Prepara y entrega los pedidos enviados por clientes y recepción.') +
-      '<div class="dashboard-queue">' + stages.map(([status, title, empty]) => {
-        const items = orders.filter(order => order.status === status);
+      '<div class="dashboard-queue">' + kitchenStages.map(([status, title, empty]) => {
+        const items = pending.filter(order => order.status === status);
         return `<section class="dashboard-lane" aria-labelledby="lane-${status}">
           <h4 id="lane-${status}">${title}<span>${items.length}</span></h4>
           ${records(items, orderCard, empty)}
@@ -714,7 +802,7 @@
     const report = document.createElement('section');
     report.className = 'order-history-print';
     const rows = orders.map(order => {
-      const lines = order.lines.map(item => item.count + ' × ' + item.name).join(', ');
+      const lines = order.lines.map(orderLineText).join(', ');
       const date = new Date(order.created).toLocaleString('es-PE', {
         dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima',
       });
@@ -891,8 +979,9 @@
   function dashboardContent() {
     const { role } = session.user;
     if (role === 'client') return clientDashboard();
-    if (role === 'kitchen') return dashboardTabs([['orders', 'Pedidos'], ['inventory', 'Inventario']], 'Confitería') +
-      (tab === 'inventory' ? inventoryDashboard() : kitchenDashboard());
+    if (role === 'kitchen') return dashboardTabs([['box-map', 'Mapa de boxes'], ['inventory', 'Inventario'], ['orders', 'Pedidos']], 'Confitería') +
+      (tab === 'inventory' ? inventoryDashboard() : tab === 'orders' ? kitchenDashboard() :
+        dashboardHeader('Mapa de boxes', 'Consulta los pedidos vinculados a cada turno.') + boxMap(false));
     if (role === 'reception') return dashboardTabs([['bookings', 'Cronograma'], ['verify-qr', 'Verificar QR']], 'Recepción') +
       (tab === 'verify-qr' ? verificationPanel() : receptionDashboard());
 
@@ -910,6 +999,11 @@
     if (active?.kind === 'profile') content = profileForm();
     if (active?.kind === 'product') content = productForm();
     if (active?.kind === 'restock') content = stockForm(active.id);
+    if (active?.kind === 'remove-product') {
+      content = `<h3 tabindex="-1">¿Eliminar ${encode(active.label)}?</h3>
+        <p>El producto se retirará del inventario y dejará de aparecer en el menú. Los pedidos que ya lo incluyen se conservan.</p>
+        <div class="portal-actions">${button('close', 'Conservar producto')}${button('remove-product', 'Confirmar eliminación', 'danger', active.id)}</div>`;
+    }
     if (active?.kind === 'payment') {
       const isBooking = active.action === 'payment-booking';
       const item = (isBooking ? dashboard.bookings : dashboard.orders).find(record => record.id === active.id);
@@ -936,18 +1030,46 @@
     else location.hash = hash;
   }
 
+  function authRoute() {
+    const [path, params] = location.hash.split('?', 2);
+    if (!['#iniciar-sesion', '#crear-cuenta'].includes(path)) return null;
+    return { mode: path === '#crear-cuenta' ? 'register' : 'login', params: new URLSearchParams(params) };
+  }
+
+  function syncAuthRoute() {
+    const route = authRoute();
+    if (!route || session.user || mode === 'verify') return;
+    mode = route.mode;
+    const plan = route.params.get('plan');
+    if (Object.hasOwn(domain.plans, plan)) pendingPlan = plan;
+  }
+
   function updatePage(focus = false) {
     const user = session.user;
-    const redirect = sessionReady && !user && location.hash === '#panel';
-    if (redirect) setHash('#reservar', true);
-    const panelVisible = location.hash === '#panel' && (!sessionReady || Boolean(user));
+    const route = authRoute();
+    const redirect = sessionReady && ((!user && location.hash === '#panel') || (user && Boolean(route)));
+    if (redirect) setHash(user ? '#panel' : '#iniciar-sesion', true);
+    const authVisible = !user && Boolean(authRoute());
+    const panelVisible = authVisible || (location.hash === '#panel' && (!sessionReady || Boolean(user)));
     const changed = panelPage.hidden === panelVisible;
     site.hidden = panelVisible;
     panelPage.hidden = !panelVisible;
+    panelPage.classList.toggle('auth-page', authVisible);
     resumePanel.hidden = !user;
-    const destination = user || panelVisible ? panelHost : signInHost;
+    accountEntry.hidden = Boolean(user);
+    signInHost.hidden = true;
+    const destination = panelVisible || user ? panelHost : signInHost;
     if (mount.parentElement !== destination) destination.append(mount);
-    accountLinks.forEach(link => { link.href = user ? '#panel' : '#reservar'; });
+    accountLinks.forEach(link => {
+      link.href = user ? '#panel' : '#iniciar-sesion';
+      link.target = user ? '_self' : '_blank';
+      link.rel = user ? '' : 'noopener';
+    });
+    planLinks.forEach(link => {
+      link.href = user ? '#panel' : '#iniciar-sesion?plan=' + encodeURIComponent(link.dataset.plan);
+      link.target = user ? '_self' : '_blank';
+      link.rel = user ? '' : 'noopener';
+    });
     skip.href = panelVisible ? '#panel' : '#contenido';
     const title = user?.role === 'client' ? 'Mi CyberBox' : roleNames[user?.role] || 'Mi cuenta';
     document.title = panelVisible ? title + ' · CyberBox' : siteTitle;
@@ -979,13 +1101,20 @@
   }
 
   window.addEventListener('hashchange', () => {
+    const route = authRoute();
+    if (route && !session.user && mode !== 'verify' && mode !== route.mode) {
+      syncAuthRoute();
+      return render(true);
+    }
     updatePage(true);
     if (panelPage.hidden) stopQrCamera();
     updateAssistant();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopQrCamera();
+    else syncDashboard();
   });
+  document.addEventListener('cyberbox:data-changed', syncDashboard);
   window.addEventListener('pagehide', stopQrCamera);
   skip.addEventListener('click', event => {
     if (panelPage.hidden) return;
@@ -997,10 +1126,12 @@
     stopQrCamera();
     updatePage(focus);
     const historyWasOpen = mount.querySelector('.dashboard-history')?.open;
+    const focusedAction = mount.contains(document.activeElement) ? document.activeElement.dataset : {};
     mount.innerHTML = '<p class="portal-status status mascot-status" role="status" id="portal-status"></p>' +
       (session.user ? panelContent() : loginContent());
     updateAssistant();
     paintBoxes();
+    paintBoxOrders();
     void pollBoxes();
     const history = mount.querySelector('.dashboard-history');
     if (history && historyWasOpen) history.open = true;
@@ -1009,11 +1140,14 @@
       const heading = mount.querySelector('h3[tabindex]') || mount.querySelector('.portal-intro h3, .portal-account strong');
       heading?.setAttribute('tabindex', '-1');
       heading?.focus({ preventScroll: true });
-    }
+    } else if (focusedAction.do) [...mount.querySelectorAll('[data-do]')]
+      .find(control => control.dataset.do === focusedAction.do && control.dataset.id === focusedAction.id)?.focus({ preventScroll: true });
   }
 
   async function refresh() {
+    const requestedSession = session;
     const { boxStatus, ...view } = await api.send('view');
+    if (session !== requestedSession) return;
     dashboard = view;
     if (view.user) session.user = view.user;
     saveBoxStatus(boxStatus);
@@ -1077,10 +1211,11 @@
     mode = 'login';
     tab = defaultTab();
     filterDate = '';
+    kitchenBox = '';
     if (session.user) {
       await refresh();
       setHash('#panel');
-    } else setHash('#reservar', true);
+    } else setHash('#iniciar-sesion', true);
     render(true);
   }
 
@@ -1196,7 +1331,7 @@
         const product = await api.send(action, { ...input, id: active.id, requestId: active.requestId });
         await refresh();
         active = null;
-        notice = 'Inventario actualizado · ' + product.name + ' · ' + product.stock + ' unidades';
+        notice = 'Inventario actualizado · ' + productLabel(product) + ' · ' + product.stock + ' unidades';
         return render(true);
       }
       if (action === 'filter-date') {
@@ -1304,6 +1439,13 @@
     if (!control) return;
     const action = control.dataset.do;
     const id = control.dataset.id;
+    if (action === 'kitchen-box') {
+      if (domain.boxes.includes(id) && document.getElementById('live-boxes')?.contains(control)) {
+        kitchenBox = id;
+        paintBoxOrders();
+      }
+      return;
+    }
     if (action === 'open-camera') {
       void startQrCamera().catch(error => status(error.message, true));
       return;
@@ -1313,6 +1455,7 @@
         case 'login-mode':
         case 'register-mode':
           mode = action === 'login-mode' ? 'login' : 'register';
+          setHash(mode === 'login' ? '#iniciar-sesion' : '#crear-cuenta', true);
           break;
         case 'fill': {
           const account = session.accounts.find(a => a.id === id);
@@ -1353,6 +1496,19 @@
           break;
         case 'add-stock':
           active = { kind: 'restock', id, requestId: requestId() };
+          break;
+        case 'ask-remove-product': {
+          const product = dashboard.products.find(item => item.id === id);
+          if (!product || !['admin', 'kitchen'].includes(session.user?.role)) return;
+          active = { kind: 'remove-product', id, label: productLabel(product) };
+          break;
+        }
+        case 'remove-product':
+          if (active?.kind !== 'remove-product' || active.id !== id) return;
+          await api.send(action, { id, confirmed: true });
+          await refresh();
+          active = null;
+          notice = 'Producto retirado del menú.';
           break;
         case 'order':
           await refresh();
@@ -1422,18 +1578,16 @@
     heading.scrollIntoView?.({ block: 'nearest' });
   });
 
-  document.querySelectorAll('.choose-plan').forEach(control => {
-    control.addEventListener('click', () => {
+  planLinks.forEach(control => {
+    control.addEventListener('click', event => {
+      if (!session.user) return;
+      event.preventDefault();
       pendingPlan = control.dataset.plan;
       if (session.user && (session.user.role === 'client' || editor())) {
         openBooking(pendingPlan);
-      } else if (session.user) {
+      } else {
         setHash('#panel');
         render(true);
-      } else {
-        notice = 'Inicia sesión para reservar con ' + domain.plans[pendingPlan].name + '.';
-        status(notice);
-        location.hash = 'reservar';
       }
     });
   });
@@ -1442,16 +1596,28 @@
   setInterval(pollBoxes, 5000);
   setInterval(pollSlot, 5000);
 
-  setInterval(async () => {
-    if (!session.user || active || busy || (tab === 'verify-qr' && editor()) || mount.contains(document.activeElement) && document.activeElement.matches('input,select,button,textarea,a')) return;
-    if (!['admin', 'kitchen', 'reception'].includes(session.user.role)) return;
+  function syncDashboard() {
+    void pollBoxes();
+    void refreshDashboard();
+  }
+
+  async function refreshDashboard() {
+    const focused = document.activeElement;
+    const editing = mount.contains(focused) && focused.matches('input,select,textarea');
+    if (!session.user || panelPage.hidden || active || busy || dashboardPolling || (tab === 'verify-qr' && editor()) || editing) return;
+    dashboardPolling = true;
     const before = JSON.stringify(dashboard);
+    const userId = session.user.id;
     try {
       await refresh();
-      if (before !== JSON.stringify(dashboard)) render();
+      if (session.user?.id === userId && !panelPage.hidden && !active && !busy && before !== JSON.stringify(dashboard)) render();
     } catch {}
-  }, 12000);
+    finally { dashboardPolling = false; }
+  }
 
+  setInterval(refreshDashboard, 12000);
+
+  syncAuthRoute();
   updatePage();
   api.send('session').then(async current => {
     session = current;
@@ -1459,6 +1625,9 @@
     tab = defaultTab();
     if (session.user) await refresh();
     render(true);
+    const googleError = authRoute()?.params.get('google');
+    if (!session.user && googleError) status(googleError === 'cancelled'
+      ? 'Se canceló el acceso con Google.' : 'No se pudo iniciar sesión con Google. Usa una cuenta de Gmail o intenta de nuevo.', true);
   }).catch(() => {
     sessionReady = true;
     render(true);

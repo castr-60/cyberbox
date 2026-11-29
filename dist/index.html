@@ -12,15 +12,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CyberBox">
   <link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=11">
-  <link rel="stylesheet" href="portal.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="portal.css?v=15">
   <script src="app.js?v=11" defer></script>
-  <script src="domain.js?v=11" defer></script>
+  <script src="domain.js?v=14" defer></script>
   <script src="transport.js?v=9" defer></script>
-  <script src="chat.js?v=11" defer></script>
+  <script src="chat.js?v=13" defer></script>
   <script src="receipt-tools.js?v=9" defer></script>
-  <script src="receipt.js?v=9" defer></script>
-  <script src="portal.js?v=11" defer></script>
+  <script src="receipt.js?v=13" defer></script>
+  <script src="portal.js?v=15" defer></script>
   <script src="install.js" defer></script>
 </head>
 <body>
@@ -40,7 +40,7 @@
         <a href="#faq">Ayuda</a>
         <a href="#instalar">Instalar app</a>
       </nav>
-      <a class="btn small nav-book" href="#reservar">Mi cuenta</a>
+      <a class="btn small nav-book" href="#iniciar-sesion" target="_blank" rel="noopener">Mi cuenta</a>
       <button class="menu" id="menu" type="button" aria-label="Abrir menú" aria-controls="navlinks" aria-expanded="false">☰</button>
     </div>
   </header>
@@ -129,21 +129,21 @@
             <p class="price">S/20 <small>/ hora</small></p>
             <p>S/5 por persona si son cuatro.</p>
             <ul><li>Lunes a jueves, 10:00–15:00</li><li>Box privado con PS5</li></ul>
-            <button class="btn outline choose-plan" type="button" data-plan="valle">Elegir Cyber Saver</button>
+            <a class="btn outline choose-plan" href="#iniciar-sesion?plan=valle" target="_blank" rel="noopener" data-plan="valle">Elegir Cyber Saver</a>
           </article>
           <article class="card price-card">
             <p class="tag">Tarifa regular</p><h3>Cyber Classic</h3>
             <p class="price">S/30 <small>/ hora</small></p>
             <p>S/7,50 por persona si son cuatro.</p>
             <ul><li>Horario de 10:00 a 22:00</li><li>Box privado con PS5</li></ul>
-            <button class="btn outline choose-plan" type="button" data-plan="base">Elegir Cyber Classic</button>
+            <a class="btn outline choose-plan" href="#iniciar-sesion?plan=base" target="_blank" rel="noopener" data-plan="base">Elegir Cyber Classic</a>
           </article>
           <article class="card price-card highlight">
             <p class="tag">Paquete grupal</p><h3>Squad Pack</h3>
             <p class="price">S/80 <small>/ 3 horas</small></p>
             <p><strong class="group-price">S/20 por persona</strong> si son cuatro.</p>
             <ul><li>3 horas consecutivas</li><li>S/10 de ahorro frente a 3 horas regulares</li></ul>
-            <button class="btn choose-plan" type="button" data-plan="pack">Elegir Squad Pack</button>
+            <a class="btn choose-plan" href="#iniciar-sesion?plan=pack" target="_blank" rel="noopener" data-plan="pack">Elegir Squad Pack</a>
           </article>
         </div>
       </div>
@@ -171,6 +171,13 @@
             <p role="status">Cargando el acceso a CyberBox…</p>
             <noscript><p>Activa JavaScript para iniciar sesión, reservar y pedir snacks.</p></noscript>
           </div>
+        </div>
+        <div class="card portal-resume" id="account-entry" hidden>
+          <div class="portal-actions">
+            <a class="btn" href="#iniciar-sesion" target="_blank" rel="noopener">Iniciar sesión</a>
+            <a class="btn outline" href="#crear-cuenta" target="_blank" rel="noopener">Crear cuenta</a>
+          </div>
+          <p class="micro">El acceso se abre en una pestaña nueva.</p>
         </div>
         <div class="card portal-resume" id="resume-panel" hidden>
           <p>Tu sesión está activa.</p>
@@ -266,14 +273,35 @@
     <main class="wrap portal-page-content" id="panel-content" aria-label="Panel de CyberBox" tabindex="-1"></main>
   </div>
 
+  <template id="auth-mascot-template">
+    <img class="auth-mascot" src="assets/robot-excited.webp" alt="Robot de CyberBox" width="420" height="420">
+  </template>
+
   <dialog id="install-dialog" aria-labelledby="install-dialog-title">
     <form method="dialog"><button class="dialog-x" type="submit" aria-label="Cerrar guía de instalación">×</button></form>
     <h2 id="install-dialog-title">Instala CyberBox</h2>
-    <p>Agrega CyberBox a la pantalla de inicio desde tu navegador.</p>
-    <h3>Android · Chrome</h3>
-    <ol><li>Abre CyberBox en Chrome.</li><li>En el menú ⋮, toca <strong>Instalar aplicación</strong> o <strong>Añadir a la pantalla de inicio</strong>.</li></ol>
-    <h3>iPhone o iPad · Safari</h3>
-    <ol><li>Abre CyberBox en Safari y toca <strong>Compartir</strong>.</li><li>Elige <strong>Añadir a pantalla de inicio</strong>, activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li></ol>
+    <p>Guarda un acceso a CyberBox en la pantalla principal de tu celular. Abre el enlace web de CyberBox en el navegador de tu dispositivo.</p>
+    <div class="install-guide">
+      <section>
+        <h3>Android · Chrome</h3>
+        <ol>
+          <li>Abre CyberBox en <strong>Chrome</strong>.</li>
+          <li>Toca el menú de <strong>tres puntos ⋮</strong> en la esquina superior derecha.</li>
+          <li>Elige <strong>Agregar a pantalla principal</strong> o <strong>Instalar aplicación</strong>, según lo que muestre tu teléfono.</li>
+          <li>Confirma con <strong>Instalar</strong>. Si Chrome ofrece <strong>Crear acceso directo</strong>, toca esa opción y luego <strong>Añadir</strong>.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>iPhone o iPad · Safari</h3>
+        <ol>
+          <li>Abre CyberBox directamente en <strong>Safari</strong>.</li>
+          <li>Toca <strong>Compartir</strong>, el botón con un cuadrado y una flecha hacia arriba.</li>
+          <li>Desliza la lista de acciones y elige <strong>Añadir a pantalla de inicio</strong>. Si no aparece, busca la opción en <strong>Editar acciones</strong>.</li>
+          <li>Deja el nombre <strong>CyberBox</strong>, activa <strong>Abrir como app web</strong> si aparece y toca <strong>Añadir</strong>.</li>
+        </ol>
+      </section>
+    </div>
+    <p>Vuelve a tu pantalla de inicio y toca el nuevo ícono. Si ves una «C» en iPhone, elimina ese acceso y vuelve a añadir CyberBox desde Safari con la página actualizada.</p>
     <button class="btn" id="install-native" type="button" hidden>Instalar ahora</button>
     <p class="status" id="install-status" role="status"></p>
   </dialog>

@@ -1,6 +1,6 @@
 'use strict';
 
-const { boxes, plans, menu, RuleError } = require('./dist/domain');
+const { boxes, plans, menu, RuleError, productLabel } = require('./dist/domain');
 
 function createAssistant(apiKey, request = globalThis.fetch) {
   let minute = -1;
@@ -41,8 +41,8 @@ function createAssistant(apiKey, request = globalThis.fetch) {
     perClient.set(clientId, count + 1);
     total += 1;
 
-    const items = catalog.filter(item => item.stock !== 0).slice(0, 25)
-      .map(item => ({ producto: item.name, soles: item.price / 100 }));
+    const items = catalog.filter(item => !item.removed && item.stock !== 0).slice(0, 25)
+      .map(item => ({ producto: productLabel(item), soles: item.price / 100 }));
     try {
       const response = await request('https://api.openai.com/v1/responses', {
         method: 'POST',

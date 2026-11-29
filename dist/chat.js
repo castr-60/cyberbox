@@ -59,7 +59,7 @@
     },
     snacks: {
       keywords: /\b(menu|snack\w*|comer|comida\w*|bebida\w*|piqueo\w*|dulce\w*|hambre)\b/,
-      answer: 'En el panel del cliente puedes revisar el menú, los precios y el stock de confitería.',
+      answer: 'En tu panel puedes revisar el menú de confitería, sus precios y qué productos están disponibles.',
       link: ['#experiencia', 'Ver la experiencia']
     },
     equipo: {
@@ -198,10 +198,10 @@
     const normalized = question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const personal = accountAnswer(normalized);
     const menuQuestion = !personal && topics.snacks.keywords.test(normalized) && Array.isArray(catalog);
-    const available = menuQuestion ? catalog.filter(item => item.stock > 0).slice(0, 6) : [];
+    const available = menuQuestion ? catalog.filter(item => item.available ?? item.stock > 0).slice(0, 6) : [];
     const menuAnswer = menuQuestion ? {
       answer: available.length
-        ? 'Disponibles: ' + available.map(item => item.name + ' (S/' + item.price / 100 + ')').join(', ') + '. El menú del panel indica el stock.'
+        ? 'Disponibles: ' + available.map(item => window.CyberDomain.productLabel(item) + ' (S/' + item.price / 100 + ')').join(', ') + '. Puedes hacer tu pedido desde Confitería.'
         : 'Confitería no tiene productos disponibles en este momento.',
       link: ['#panel', 'Ver mi panel'],
     } : null;

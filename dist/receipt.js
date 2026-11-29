@@ -3,6 +3,7 @@
 
   const commonJS = typeof module !== 'undefined' && module.exports;
   const tools = commonJS ? require('../scripts/receipt-tools') : root.CyberReceiptTools;
+  const { productLabel } = commonJS ? require('./domain') : root.CyberDomain;
   const { PDFDocument, StandardFonts, rgb } = tools;
   const c = {
     navy: rgb(.063, .051, .125), ink: rgb(.12, .09, .22), muted: rgb(.31, .27, .43),
@@ -166,7 +167,7 @@
     tableHeader();
     const lines = [
       ...(booking ? [{ name: 'Alquiler del box', amount: receipt.rent }] : []),
-      ...receipt.lines.map(item => ({ name: item.count + ' × ' + item.name + ' a ' + money(item.price), amount: item.price * item.count })),
+      ...receipt.lines.map(item => ({ name: item.count + ' × ' + productLabel(item) + ' a ' + money(item.price), amount: item.price * item.count })),
     ];
     for (const item of lines) {
       for (const [index, line] of rowsOf(item.name, normal, 10.5, 375).entries()) {
