@@ -72,6 +72,7 @@
 
   window.CyberTransport = {
     async send(action, input = {}) {
+      if (action === 'complaint-config') return { mode: 'demo', legalName: 'CyberBox · ejemplo', ruc: '', address: 'Lima (ejemplo)' };
       const db = state();
       const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
       const password = typeof input.password === 'string' ? input.password : '';
@@ -85,7 +86,7 @@
         const user = db.users.find(candidate => candidate.email === email);
         const match = user?.demo
           ? accounts.find(account => account.id === user.id)?.password === password
-          : user && password.length <= 128 && await digest(user.salt, password) === user.hash;
+          : user?.salt && user.hash && password.length <= 128 && await digest(user.salt, password) === user.hash;
         if (!match) throw new model.RuleError('El correo o la contraseña no coinciden.', 401);
         setSession(user.id);
         return sessionView(db);
@@ -114,9 +115,11 @@
       function execute(current) {
         const user = current.users.find(account => account.id === session);
         if (!user) throw new model.RuleError('Inicia sesión para continuar.', 401);
+        if (action === 'complaint-inbox' && user.role === 'admin') return [];
         return model.execute(current, user, action, input, id, new Date(), true);
       }
-      const result = ['view', 'availability', 'box-status', 'receipt', 'verify-qr'].includes(action) ? execute(db) : await change(execute);
+      const result = ['view', 'availability', 'box-status', 'receipt', 'verify-qr', 'find-customer', 'identify-order-customer', 'box-day', 'statistics',
+        'complaint-inbox'].includes(action) ? execute(db) : await change(execute);
       return result === undefined ? null : JSON.parse(JSON.stringify(result));
     },
   };

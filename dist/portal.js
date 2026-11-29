@@ -12,6 +12,7 @@
   const accountLinks = site.querySelectorAll('a[href="#reservar"], .nav-book');
   const planLinks = site.querySelectorAll('.choose-plan');
   const authMascot = document.getElementById('auth-mascot-template').innerHTML;
+  const planMascot = document.getElementById('plan-mascot-template').innerHTML;
   const siteTitle = document.title;
   const domain = window.CyberDomain;
   const { productLabel } = domain;
@@ -62,6 +63,8 @@
   let active = null;
   let pendingPlan = 'base';
   let filterDate = '';
+  let report = null;
+  let complaints = [];
   let kitchenBox = '';
   let notice = '';
   let noticeMood = '';
@@ -134,6 +137,8 @@
           <form data-form="${register ? 'register' : 'login'}" class="portal-form">
             ${register ? identificationFields() : ''}
             ${field('Correo', '<input name="email" type="email" autocomplete="username" maxlength="180" required>')}
+            ${register ? field('DNI si ya te registraron en el local', '<input name="claimDni" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" aria-describedby="claim-dni-help">') +
+              '<p class="micro" id="claim-dni-help">Usa el mismo correo y DNI para recuperar tus reservas y pedidos. Si el personal aún no te registró, deja el DNI en blanco.</p>' : ''}
             ${field('Contraseña', '<input name="password" type="password" autocomplete="' + (register ? 'new-password' : 'current-password') + '" maxlength="128" ' + (register ? 'minlength="10" ' : '') + 'required>')}
             ${register ? '<p class="micro">Usa Gmail, Hotmail, Outlook o Yahoo y una contraseña de al menos 10 caracteres.</p>' : ''}
             ${submit(register ? 'Solicitar código' : 'Entrar a CyberBox')}
@@ -158,6 +163,7 @@
   const slotKey = f => [f.date, f.plan, f.hours, f.start].join('|');
 
   function startOptions(f, clock) {
+    if (f.date < clock.date) return opt('', 'Elige hoy o una fecha futura', '');
     const first = f.date === clock.date ? Math.max(domain.opensAt, Math.floor(clock.minutes / 60) + 1) : domain.opensAt;
     const last = domain.lastStart(f.plan, f.hours);
     const starts = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
@@ -180,7 +186,7 @@
 
   function boxPicker(f) {
     const legend = '<div class="live-box-legend"><span class="free">Disponible</span>' +
-      '<span class="occupied">Ocupado</span><span class="selected">Seleccionado</span></div>';
+      '<span class="occupied">Ocupado</span><span class="closed">Sin servicio</span><span class="selected">Seleccionado</span></div>';
     return `<fieldset class="live-box-map slot-map" aria-describedby="slot-map-note slot-map-status">
       <legend id="slot-map-heading" tabindex="-1">Elige tu box</legend>
       <div class="live-box-heading">
@@ -189,11 +195,13 @@
       </div>
       ${boxFloor(domain.boxes, box => {
           const available = f.availableBoxes.includes(box);
+          const state = available ? 'free' : f.enabledBoxes.includes(box) ? 'occupied' : 'closed';
+          const label = { free: 'Disponible', occupied: 'Ocupado', closed: 'Sin servicio' }[state];
           return `<label class="slot-box">
             <input type="radio" name="box" value="${encode(box)}" ${available ? '' : 'disabled'} ${f.box === box && available ? 'checked' : ''}>
-            <span class="live-box ${available ? 'free' : 'occupied'}">
+            <span class="live-box ${state}">
               <strong>${encode(box)}</strong>
-              <span class="slot-box-base">${available ? 'Disponible' : 'Ocupado'}</span>
+              <span class="slot-box-base">${label}</span>
               <span class="slot-box-selected" aria-hidden="true">Seleccionado</span>
             </span>
           </label>`;
@@ -213,31 +221,31 @@
     const players = field('Jugadores', '<select name="players">' + [1, 2, 3, 4].map(n => opt(n, n, f.players)).join('') + '</select>');
     const time = picker ? field('Hora de inicio', '<select name="start" required>' + startOptions(f, clock) + '</select>') : '';
     const fields = booking ? date : planSelect + date + duration + time + players;
-    const found = picker ? (f.availableBoxes && boxPicker(f)) : f.slots && (f.slots.length
-      ? field('Hora de inicio y box', '<select name="slot" required>' + opt('', 'Elige un horario y box', f.slot) + options(f.slots, f.slot) + '</select>')
+    const slots = f.slots?.filter(slot => f.date > clock.date || (f.date === clock.date && slot.start * 60 > clock.minutes));
+    const found = picker ? (f.availableBoxes && boxPicker(f)) : slots && (slots.length
+      ? field('Hora de inicio y box', '<select name="slot" required>' + opt('', 'Elige un horario y box', f.slot) + options(slots, f.slot) + '</select>')
       : '<p class="portal-note">No hay boxes libres para la fecha y duración elegidas. Prueba otro día u otra duración.</p>');
     return `
       <h3 tabindex="-1">${booking ? 'Cambiar turno ' + encode(booking.code) : 'Elige el turno para tu grupo'}</h3>
       <p>${booking ? 'Se conservan la tarifa, la duración y los snacks de la reserva.' :
         picker ? 'Elige un plan, fecha y hora. Al consultar, podrás elegir un box en el mapa.' : 'Selecciona fecha, plan y duración para consultar los boxes disponibles.'}</p>
       <form class="portal-form" data-form="schedule">
-        ${editor() && !booking
-          ? field('Correo o ID del cliente registrado', '<input name="email" type="text" value="' + encode(f.email) + '" required>')
-          : ''}
+        ${editor() && !booking ? field('DNI, correo o ID del cliente', '<input name="email" type="text" maxlength="180" value="' + encode(f.email) + '" required>') +
+          '<div class="portal-actions">' + button('open-desk-customer', 'Registrar cliente sin cuenta') + '</div>' : ''}
         <div class="portal-fields">${fields}</div>
         <div class="portal-actions">${submit(picker ? 'Consultar disponibilidad' : 'Consultar horarios', 'consult')}</div>
         ${found || ''}
         <div class="portal-actions">
           ${picker ? (f.availableBoxes?.length ? '<button class="btn" type="submit" value="next" id="slot-next"' +
             (f.box ? '' : ' disabled') + '>Continuar a jugadores</button>' : '') :
-            (f.slots?.length ? submit(booking ? 'Guardar cambio de turno' : 'Continuar a jugadores', 'next') : '')}
+            (slots?.length ? submit(booking ? 'Guardar cambio de turno' : 'Continuar a jugadores', 'next') : '')}
           ${button('close', 'Volver al panel')}
         </div>
       </form>`;
   }
 
   function orderLimit(item) {
-    if (editor()) return Math.min(maxOrderQuantity, item.stock);
+    if (session.user?.role !== 'client') return Math.min(maxOrderQuantity, item.stock);
     return (item.available ?? item.stock > 0) ? maxOrderQuantity : 0;
   }
 
@@ -245,7 +253,7 @@
     if (!dashboard.products.length) return '<p class="portal-note">Confitería aún no tiene productos.</p>';
     return '<div class="portal-menu">' + dashboard.products.map(item => {
       const limit = orderLimit(item);
-      const availability = limit ? (editor() ? item.stock + ' disponibles' : 'Disponible') : 'Agotado';
+      const availability = limit ? (session.user?.role === 'client' ? 'Disponible' : item.stock + ' disponibles') : 'Agotado';
       return `
       <label class="field">
         <span><strong>${encode(productLabel(item))}</strong> <small>${money(item.price)} c/u · ${availability}</small></span>
@@ -256,7 +264,7 @@
   }
 
   function currentBasket(items) {
-    return domain.basket(items, dashboard.products, editor());
+    return domain.basket(items, dashboard.products, session.user?.role !== 'client');
   }
 
   function fitStock(items) {
@@ -268,8 +276,8 @@
     return `<fieldset class="portal-payments"><legend>Método de pago</legend>
       <label><input type="radio" name="method" value="onsite" required ${method === 'onsite' ? 'checked' : ''}>
         <span><strong>Pagar en recepción</strong><small>Al confirmar, ${hasBox ? 'tu turno queda reservado' : 'tu pedido se envía a confitería'} y el importe queda pendiente. El personal registra el cobro al recibir el pago.</small></span></label>
-      <label><input type="radio" name="method" value="demo" required ${method === 'demo' ? 'checked' : ''}>
-        <span><strong>Simular pago en línea</strong><small>Practica el paso de pago. No se solicita tarjeta ni se mueve dinero.</small></span></label>
+      ${session.mode?.startsWith('demo') ? `<label><input type="radio" name="method" value="demo" required ${method === 'demo' ? 'checked' : ''}>
+        <span><strong>Simular pago en línea</strong><small>Practica el paso de pago. No se solicita tarjeta ni se mueve dinero.</small></span></label>` : ''}
     </fieldset>`;
   }
 
@@ -277,18 +285,22 @@
     const lines = currentBasket(f.items);
     const food = domain.foodTotal(lines);
     const isBooking = f.kind === 'booking';
-    const linked = f.bookingId && dashboard.bookings.find(item => item.id === f.bookingId);
+    const linked = (f.staff ? dashboard.orderBookings : dashboard.bookings)?.find(item => item.id === f.bookingId);
     const rent = isBooking ? domain.boxTotal(f.plan, f.hours) : 0;
+    const tax = domain.taxBreakdown(rent + food);
     const costLines = lines.map(item =>
       '<div><dt>' + item.count + ' × ' + encode(productLabel(item)) + '</dt><dd>' + money(item.price * item.count) + '</dd></div>').join('');
     return `<aside class="portal-receipt">
       <h4>Resumen del importe</h4>
       ${isBooking ? `<p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + Number(f.hours))}<br>
-        ${domain.plans[f.plan].name} · ${f.players} jugadores</p>` : '<p>' + (linked ? encode(linked.code + ' · ' + linked.box) : 'Recoger en mostrador') + '</p>'}
+        ${domain.plans[f.plan].name} · ${f.players} jugadores</p>` : '<p>' +
+        (linked ? encode(linked.code + ' · ' + linked.box + ' · ' + dateText(linked.date) + ' · ' + hour(linked.start)) : 'Recoger en mostrador') + '</p>'}
       <dl>
         ${isBooking ? '<div><dt>Alquiler del box</dt><dd>' + money(rent) + '</dd></div>' : ''}
         ${costLines}
         ${isBooking ? '<div><dt>Subtotal de snacks</dt><dd>' + money(food) + '</dd></div>' : ''}
+        <div><dt>Valor de venta sin IGV</dt><dd>${money(tax.base)}</dd></div>
+        <div><dt>IGV incluido (${tax.rate} %)</dt><dd>${money(tax.tax)}</dd></div>
         <div class="portal-total"><dt>Total</dt><dd>${money(rent + food)}</dd></div>
       </dl>
       ${isBooking ? '<p class="micro">Aprox. ' + money((rent + food) / Number(f.players)) + ' por persona si dividen el total.</p>' : ''}
@@ -296,6 +308,7 @@
   }
 
   function bookingFlow(f) {
+    if (f.registeringCustomer) return stepList(1) + deskCustomerForm(f);
     if (f.step === 1) return stepList(f.step) + scheduleForm(f);
     if (f.step === 2) return stepList(f.step) + attendeeForm(f);
     if (f.step === 3) return stepList(f.step) + `
@@ -350,32 +363,44 @@
   }
 
   function orderFlow(f) {
+    if (f.staff && f.step === 2 && f.bookingId === 'counter' && !f.customer) return counterCustomerForm(f);
     if (f.step === 2) return `
       <h3 tabindex="-1">Revisa tu pedido</h3>
       <div class="checkout-grid">
         <form class="portal-form" data-form="confirm-order">
-          ${paymentFields(f.method, false)}
-          <div class="portal-actions">${button('back', 'Volver al menú')}${submit('Enviar a confitería')}</div>
+          ${f.staff ? (f.customer ? '<p>Titular · ' + encode(customerLabel(f.customer)) + '</p>' : '') +
+            '<label class="portal-check"><input type="checkbox" name="paymentReceived"><span>Ya recibí el pago. Registrar cobro y habilitar el comprobante.</span></label>' :
+            paymentFields(f.method, false)}
+          <div class="portal-actions">${button('back', 'Volver al menú')}${submit(f.staff ? 'Confirmar pedido' : 'Enviar a confitería')}</div>
         </form>
         ${breakdown(f)}
       </div>`;
-    const bookings = dashboard.bookings.filter(item => item.status === 'confirmed' && item.date >= domain.limaClock().date);
+    const bookings = f.staff ? [...(dashboard.orderBookings || [])].sort(byTurn)
+      : dashboard.bookings.filter(item => item.status === 'confirmed' && domain.turnTiming(item).endAt > Date.now());
+    const destination = booking => booking.code + ' · ' + booking.box + ' · ' + dateText(booking.date) + ' · ' + hour(booking.start);
     return `
-      <h3 tabindex="-1">Pedir a confitería</h3>
-      <p>Selecciona tus productos y revisa el importe antes de enviar el pedido.</p>
+      <h3 tabindex="-1">${f.staff ? 'Registrar pedido' : 'Pedir a confitería'}</h3>
+      <p>${f.staff ? 'Elige dónde se entregará el pedido y añade los productos solicitados.' :
+        'Selecciona tus productos y revisa el importe antes de enviar el pedido.'}</p>
       <form class="portal-form" data-form="order-items">
-        ${editor() ? '<p class="portal-note">Pedido adicional para la reserva ' + encode(bookings.find(b => b.id === f.bookingId)?.code) + '.</p>' :
+        ${editor() && !f.staff ? '<p class="portal-note">Pedido adicional para la reserva ' + encode(bookings.find(b => b.id === f.bookingId)?.code) + '.</p>' :
           field('Entrega del pedido', '<select required name="bookingId">' +
-            opt('counter', 'Recoger en mostrador', f.bookingId) + bookings.map(b => opt(b.id, b.code + ' · ' + b.box + ' · ' + dateText(b.date), f.bookingId)).join('') + '</select>')}
+            (f.staff ? opt('', 'Selecciona una reserva o mostrador', f.bookingId) : '') +
+            opt('counter', 'Recoger en mostrador', f.bookingId) + bookings.map(b => opt(b.id, destination(b), f.bookingId)).join('') + '</select>')}
         ${menuFields(f.items)}
         <p class="micro" id="portal-food-subtotal">Subtotal · ${money(domain.foodTotal(currentBasket(f.items)))}</p>
         <div class="portal-actions">${button('close', 'Volver al panel')}${submit('Revisar pedido')}</div>
       </form>`;
   }
 
+  function bookingDownloads(booking) {
+    return '<div class="portal-actions">' + button('receipt-booking-detail', 'Descargar detalle del box (PDF)', 'outline', booking.id) +
+      (domain.paid(booking) ? button('receipt-booking', 'Descargar comprobante y QR (PDF)', 'outline', booking.id) : '') + '</div>';
+  }
+
   function bookingCard(booking, boxOnly = false) {
     const cancelled = booking.status === 'cancelled';
-    const valid = !cancelled && booking.date >= domain.limaClock().date;
+    const valid = !cancelled && domain.turnTiming(booking).endAt > Date.now();
     const methods = booking.payment.status === 'pending' ? button('ask-payment-booking', 'Registrar cobro', 'outline', booking.id) : '';
     const amount = boxOnly ? booking.rent : booking.amount;
     const costLabel = boxOnly ? 'Alquiler del box' : 'Box ' + money(booking.rent) + ' · Snacks ' + money(booking.food);
@@ -390,7 +415,7 @@
             ' · DNI ••••' + encode(person.documentEnding) + '</li>').join('') + '</ul></details>' : ''}
         <div class="record-money"><span>${costLabel}</span><strong>${money(amount)}</strong></div>
         ${badge(booking.payment.status, paymentNames[booking.payment.status])}
-        ${button('receipt-booking', 'Descargar PDF', 'outline', booking.id)}
+        ${bookingDownloads(booking)}
         ${!editor() && !cancelled ? '<div class="portal-actions"><a class="btn small outline" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=' +
           encodeURIComponent('CyberBox · ' + booking.box + ' · ' + dateText(booking.date) + ' · ' + hour(booking.start) + '–' + hour(booking.start + booking.hours) +
             ' · ' + booking.players + ' jugadores · ' + (boxOnly ? 'Alquiler del box ' : 'Total ') + money(amount)) + '">Compartir con mi grupo</a></div>' : ''}
@@ -405,7 +430,8 @@
 
   function orderCard(order) {
     const allowsKitchen = ['admin', 'kitchen'].includes(session.user.role);
-    const origin = order.source === 'reception' ? 'Recepción' : 'Cliente';
+    const collect = session.user.role === 'admin' || (session.user.role === 'kitchen' && order.source === 'kitchen');
+    const origin = roleNames[order.source] || 'Cliente';
     let location = 'Recoger en mostrador';
     if (order.place) {
       location = allowsKitchen ? order.place.code + ' · ' + order.place.box + ' · ' + dateText(order.place.date) + ' · ' + hour(order.place.start)
@@ -420,10 +446,10 @@
         <div class="record-money"><span>${order.included ? 'Incluido en la reserva' : 'Total de pedido'}</span><strong>${money(order.amount)}</strong></div>
         ${badge(order.payment.status, paymentNames[order.payment.status])}
         ${order.readyNotice ? '<p class="micro">' + readyNoticeLabels[order.readyNotice] + '</p>' : ''}
-        ${!order.included && ['client', 'admin'].includes(session.user.role)
-          ? button('receipt-order', 'Descargar PDF del pedido', 'outline', order.id) : ''}
+        ${!order.included && domain.paid(order) && (collect || session.user.role === 'client')
+          ? button('receipt-order', 'Descargar comprobante de pago (PDF)', 'outline', order.id) : ''}
         ${allowsKitchen ? '<div class="portal-actions">' + (next[order.status] ? button('order-next', 'Marcar ' + phaseNames[next[order.status]].toLowerCase(), '', order.id) : '') +
-          (session.user.role === 'admin' && !order.included && order.status !== 'cancelled' && order.payment.status === 'pending' ? button('ask-payment-order', 'Registrar cobro', 'outline', order.id) : '') + '</div>' : ''}
+          (collect && !order.included && order.status !== 'cancelled' && order.payment.status === 'pending' ? button('ask-payment-order', 'Registrar cobro', 'outline', order.id) : '') + '</div>' : ''}
       </article>`;
   }
 
@@ -482,7 +508,7 @@
     const pendingOrders = dashboard.orders.filter(order =>
       !order.included && order.status !== 'cancelled' && order.payment.status === 'pending');
     const pending = [...pendingBookings, ...pendingOrders].reduce((sum, item) => sum + item.amount, 0);
-    const schedule = today.slice(0, 4).map(booking =>
+    const schedule = today.filter(booking => domain.turnTiming(booking).endAt > Date.now()).slice(0, 4).map(booking =>
       `<li><strong>${hour(booking.start)}–${hour(booking.start + booking.hours)} · ${booking.box}</strong>
        <span>${encode(booking.customer?.name)} · ${booking.players} jugadores</span></li>`).join('');
     const orders = queue.slice(0, 4).map(order =>
@@ -506,7 +532,9 @@
   }
 
   function receptionDashboard() {
-    const bookings = dashboard.bookings.filter(booking => !filterDate || booking.date === filterDate).sort(byTurn);
+    const now = Date.now();
+    const bookings = dashboard.bookings.filter(booking => (!filterDate || booking.date === filterDate) &&
+      domain.turnTiming(booking).endAt > now).sort(byTurn);
     const confirmed = bookings.filter(booking => booking.status === 'confirmed');
     const schedule = new Map();
     for (const booking of bookings) {
@@ -519,8 +547,8 @@
       button('booking', 'Reservar para un cliente', '')) +
       boxMap() +
       `<form data-form="filter-date" class="portal-filter">
-        ${field('Fecha del cronograma', '<input name="date" type="date" value="' + encode(filterDate) + '">')}
-        ${submit('Ver fecha')}${button('all-dates', 'Todas las fechas')}
+        ${field('Fecha del cronograma', '<input name="date" type="date" min="' + domain.limaClock().date + '" value="' + encode(filterDate) + '">')}
+        ${submit('Ver fecha')}${button('all-dates', 'Desde hoy')}
       </form>` +
       stats([[confirmed.length, 'Turnos confirmados'],
         [confirmed.filter(booking => booking.payment.status === 'pending').length, 'Cobros pendientes'],
@@ -541,6 +569,38 @@
     return field('Primer nombre', '<input name="firstName" autocomplete="given-name" maxlength="50" value="' + encode(user.firstName) + '" required>')
       + field('Primer apellido', '<input name="lastName" autocomplete="family-name" maxlength="50" value="' + encode(user.lastName) + '" required>')
       + field('Celular peruano', '<input name="mobile" type="tel" autocomplete="tel" maxlength="22" placeholder="9 dígitos" value="' + encode(user.mobile) + '" required>');
+  }
+
+  function deskCustomerForm(booking) {
+    const reference = booking.email;
+    const email = reference.includes('@') ? reference : '';
+    const dni = /^\d{8}$/.test(reference) ? reference : '';
+    return '<h3 tabindex="-1">Registrar cliente sin cuenta</h3>' +
+      '<p>Se asignará un ID al cliente. Podrá recuperar sus reservas y pedidos cuando cree su cuenta con este DNI y verifique este correo.</p>' +
+      '<form class="portal-form" data-form="register-desk-customer">' +
+      '<div class="portal-fields">' + identificationFields() +
+      field('DNI del titular', '<input name="dni" type="text" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" value="' + encode(dni) + '" required>') +
+      field('Correo del titular', '<input name="email" type="email" maxlength="180" value="' + encode(email) + '" required>') +
+      '</div><div class="portal-actions">' + button('close-desk-customer', 'Volver al turno') + submit('Guardar cliente') + '</div></form>';
+  }
+
+  function counterCustomerForm(order) {
+    const values = order.counter || {};
+    const register = order.registeringCounter;
+    return `<h3 tabindex="-1">${register ? 'Registrar cliente sin cuenta' : 'Identifica al titular'}</h3>
+      <p>${register ? 'Verifica el documento, el correo y el celular con el titular. Al crear su cuenta, podrá recuperar este pedido.' :
+        'Ingresa el nombre y DNI del cliente para asociar el pedido y su comprobante a su ID.'}</p>
+      <form class="portal-form" data-form="${register ? 'register-desk-customer' : 'identify-order-customer'}">
+        <div class="portal-fields">
+          ${register ? identificationFields(values) :
+            field('Primer nombre', '<input name="firstName" maxlength="50" value="' + encode(values.firstName) + '" required>') +
+            field('Primer apellido', '<input name="lastName" maxlength="50" value="' + encode(values.lastName) + '" required>')}
+          ${field('DNI', '<input name="dni" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" value="' + encode(values.dni) + '" required>')}
+          ${register ? field('Correo del titular', '<input name="email" type="email" maxlength="180" required>') : ''}
+        </div>
+        <div class="portal-actions">${button(register ? 'close-counter-customer' : 'back', register ? 'Volver a identificar' : 'Volver al menú')}
+          ${register ? '' : button('open-counter-customer', 'Registrar cliente sin cuenta')}${submit(register ? 'Guardar cliente' : 'Buscar cliente')}</div>
+      </form>`;
   }
 
   function profileForm() {
@@ -600,11 +660,80 @@
       </form>`;
   }
 
+  function dailyBoxes(f) {
+    const date = f?.date || domain.limaClock().date;
+    const heading = dashboardHeader('Disponibilidad de boxes', 'Antes de abrir, publica qué boxes tendrán servicio. Puedes preparar fechas futuras.');
+    const selector = `<form data-form="box-day" class="portal-filter">
+      ${field('Fecha (hora de Lima)', '<input type="date" name="date" required min="' + domain.limaClock().date + '" value="' + encode(date) + '">')}
+      ${submit('Consultar fecha')}
+    </form>`;
+    if (!f) return heading + selector;
+    const { day } = f;
+    const summary = day.revision ? (day.boxes.length ? day.boxes.length + ' boxes publicados' : 'Sin servicio de boxes') : 'Fecha sin publicar';
+    return heading + selector + `<form data-form="publish-boxes" class="portal-form">
+      <fieldset class="live-box-map">
+        <legend>${dateText(date)} · ${summary}</legend>
+        ${day.revision ? '' : '<p class="micro">Selecciona los boxes que estarán disponibles. Guardar sin seleccionar ninguno registra el día sin servicio.</p>'}
+        ${boxFloor(domain.boxes, box => `<label class="daily-box">
+          <input type="checkbox" name="boxes" value="${encode(box)}" ${day.boxes.includes(box) ? 'checked' : ''}>
+          <span>${encode(box)}</span></label>`)}
+      </fieldset>
+      <div class="portal-actions">${button('toggle-daily-boxes', 'Marcar todos')}${submit('Guardar disponibilidad')}</div>
+    </form>`;
+  }
+
+  function statisticsDashboard() {
+    const today = domain.limaClock().date;
+    const periods = [['day', 'Día'], ['week', 'Semana'], ['month', 'Mes'], ['year', 'Año']];
+    const selector = `<form data-form="statistics" class="portal-filter">
+      ${field('Período', '<select name="period">' + periods.map(([value, label]) => opt(value, label, report?.period || 'week')).join('') + '</select>')}
+      ${field('Fecha de referencia', '<input type="date" name="date" required max="' + today + '" value="' + (report?.date || today) + '">')}
+      ${submit('Ver estadísticas')}
+    </form>`;
+    const heading = dashboardHeader('Estadísticas', 'La fecha de referencia indica qué día, semana, mes o año consultar en hora de Lima.');
+    if (!report) return heading + selector;
+    const { series, period, planCounts, visits } = report;
+    const bookings = series.reduce((sum, item) => sum + item.bookings, 0);
+    const orders = series.reduce((sum, item) => sum + item.orders, 0);
+    const maximum = Math.max(1, ...series.map(item => Math.max(item.bookings, item.orders)));
+    const monthShort = new Intl.DateTimeFormat('es-PE', { month: 'short', timeZone: 'UTC' });
+    const historyLabel = key => period === 'day' ? hour(key) :
+      period === 'year' ? monthShort.format(new Date(key + 'T12:00:00Z')) : key.slice(8, 10) + '/' + key.slice(5, 7);
+    const values = series.map(({ key, bookings, orders }) => `<li>
+      <div class="chart-columns" aria-hidden="true" title="${encode(historyLabel(key))} · ${bookings} reservas · ${orders} pedidos">
+        <span class="chart-bookings" style="--percent:${100 * bookings / maximum}%"></span>
+        <span class="chart-orders" style="--percent:${100 * orders / maximum}%"></span>
+      </div>
+      <span class="chart-interval">${encode(historyLabel(key))}</span>
+      <span class="visually-hidden">${bookings} reservas y ${orders} pedidos</span></li>`).join('');
+    const planRows = Object.entries(planCounts).sort((a, b) => b[1] - a[1]).map(([plan, count]) => [domain.plans[plan].name, count]);
+    const people = visits.map(({ hour: h, people }) => [hour(h), people]).sort((a, b) => b[1] - a[1]);
+    function ranking(items, unit) {
+      const max = Math.max(1, ...items.map(item => item[1]));
+      return '<ul class="chart-ranking">' + items.map(([label, n]) => `<li>
+        <span>${encode(label)}</span><strong>${n} ${unit}</strong>
+        <span class="rank-meter" aria-hidden="true"><span style="--percent:${100 * n / max}%"></span></span>
+      </li>`).join('') + '</ul>';
+    }
+    return heading + selector + stats([[bookings, 'Reservas registradas'], [orders, 'Pedidos de confitería']]) +
+      `<section class="dashboard-summary" aria-labelledby="activity-title"><h4 id="activity-title">Reservas y pedidos registrados</h4>
+        <p>Cuenta la fecha de registro e incluye los que luego se anularon.</p>
+        <p class="chart-key"><span>Reservas</span><span>Pedidos</span></p>
+        <div class="chart-scroll" tabindex="0" aria-label="Gráfico de reservas y pedidos"><ol class="chart-series">${values}</ol></div>
+      </section><div class="dashboard-summaries">
+        <section class="dashboard-summary"><h4>Planes con más pagos</h4><p>${report.demo ? 'Incluye los pagos simulados de la demo.' : 'Turnos confirmados con cobro registrado.'}</p>
+          ${ranking(planRows, 'pagos')}</section>
+        <section class="dashboard-summary"><h4>Horarios con más afluencia</h4>
+          <p>Jugadores registrados por hora de inicio de turnos que ya empezaron. Estimación basada en las reservas.</p>
+          ${ranking(people, 'jugadores')}</section>
+      </div>`;
+  }
+
   function boxMap(occupancy = true) {
-    return `<section class="live-box-map kitchen-box-map${occupancy ? '' : ' kitchen-map-compact'}" aria-labelledby="live-box-heading">
+    return `<section class="live-box-map kitchen-box-map" aria-labelledby="live-box-heading">
       <div class="live-box-heading">
         <h4 id="live-box-heading">${occupancy ? 'Mapa de boxes ahora' : 'Pedidos por box'}</h4>
-        ${occupancy ? '<div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span></div>' : ''}
+        ${occupancy ? '<div class="live-box-legend"><span class="free">Libre</span><span class="occupied">Ocupado</span><span class="closed">Sin servicio</span></div>' : ''}
       </div>
       <p>Selecciona un box para consultar sus pedidos y sus estados.</p>
       ${occupancy ? '' : '<p class="dashboard-empty" id="box-map-empty" hidden>No hay pedidos vinculados a boxes para mostrar.</p>'}
@@ -639,7 +768,8 @@
     const now = liveBoxes.serverTime + performance.now() - boxStatusAt;
     for (const cell of grid.querySelectorAll('.kitchen-map-box')) {
       const turn = liveBoxes.turns.find(item => item.box === cell.dataset.id && item.startAt <= now && item.endAt > now);
-      let details = 'Disponible ahora';
+      const enabled = liveBoxes.enabled?.includes(cell.dataset.id);
+      let details = enabled ? 'Disponible ahora' : liveBoxes.dayPublished ? 'Fuera de servicio hoy' : 'Aún sin publicar';
       if (turn) {
         if (now < turn.countdownAt) {
           const clock = domain.limaClock(new Date(turn.countdownAt));
@@ -653,10 +783,11 @@
         }
       }
       cell.classList.toggle('occupied', Boolean(turn));
-      cell.classList.toggle('free', !turn);
+      cell.classList.toggle('free', !turn && enabled);
+      cell.classList.toggle('closed', !turn && !enabled);
       const state = cell.querySelector('[data-box-state]');
       const time = cell.querySelector('[data-box-time]');
-      const label = turn ? 'Ocupado' : 'Libre';
+      const label = turn ? 'Ocupado' : enabled ? 'Libre' : 'Sin servicio';
       if (state.textContent !== label) state.textContent = label;
       if (time.textContent !== details) time.textContent = details;
     }
@@ -681,11 +812,12 @@
   async function freeBoxesFor(f) {
     const { date, plan, hours, start } = f;
     const slots = await api.send('availability', { date, plan, hours, start });
-    return slots.find(slot => slot.start === start)?.boxes ?? [];
+    return slots.find(slot => slot.start === start) || { boxes: [], enabled: [] };
   }
 
-  function setFreeBoxes(f, boxes) {
+  function setFreeBoxes(f, { boxes, enabled }) {
     f.availableBoxes = boxes;
+    f.enabledBoxes = enabled;
     if (!boxes.includes(f.box)) f.box = '';
   }
 
@@ -697,17 +829,17 @@
       !panelPage.hidden && !busy && key === slotKey(f);
     slotPolling = true;
     try {
-      const boxes = await freeBoxesFor(f);
+      const slot = await freeBoxesFor(f);
       if (!stillShowing()) return;
-      if (f.availableBoxes.join('|') === boxes.join('|')) {
-        if (boxes.length) document.getElementById('slot-map-status').textContent = '';
+      if (f.availableBoxes.join('|') === slot.boxes.join('|') && f.enabledBoxes.join('|') === slot.enabled.join('|')) {
+        if (slot.boxes.length) document.getElementById('slot-map-status').textContent = '';
         return;
       }
       const focused = document.activeElement;
       const form = mount.querySelector('[data-form="schedule"]');
       const focusInMap = focused.closest('.slot-map, #slot-next');
       const hadBox = Boolean(f.box);
-      setFreeBoxes(f, boxes);
+      setFreeBoxes(f, slot);
       render();
       if (form.contains(focused)) {
         const replacement = Array.from(mount.querySelector('[data-form="schedule"]').elements)
@@ -720,9 +852,12 @@
         'El box seleccionado quedó ocupado. Revisa los disponibles o cambia la hora.';
     } catch (error) {
       if (!stillShowing()) return;
-      if (error.code === 'SLOT_PAST') {
+      if (['SLOT_PAST', 'DAY_NOT_PUBLISHED', 'DAY_CLOSED'].includes(error.code)) {
         f.availableBoxes = null;
-        f.start = '';
+        if (error.code === 'SLOT_PAST') {
+          f.start = '';
+          if (f.date < domain.limaClock().date) f.date = domain.limaClock().date;
+        }
         f.box = '';
         render();
         mount.querySelector('[name="start"]')?.focus({ preventScroll: true });
@@ -779,7 +914,8 @@
     const pending = orders.filter(isOpenOrder);
     const history = orders.filter(order => !isOpenOrder(order));
 
-    return dashboardHeader('Bandeja de confitería', 'Prepara y entrega los pedidos enviados por clientes y recepción.') +
+    return dashboardHeader('Bandeja de confitería', 'Registra, prepara y entrega pedidos.',
+      button('register-order', 'Registrar pedido', '')) +
       '<div class="dashboard-queue">' + kitchenStages.map(([status, title, empty]) => {
         const items = pending.filter(order => order.status === status);
         return `<section class="dashboard-lane" aria-labelledby="lane-${status}">
@@ -862,6 +998,26 @@
 
   const clientTabs = [['general', 'General'], ['bookings', 'Reservas'], ['orders', 'Confitería']];
 
+  function clientPlanGuide() {
+    return `<section class="client-plans" aria-labelledby="client-plans-title">
+      <div class="client-plans-intro">
+        ${planMascot}
+        <div><h4 id="client-plans-title">¿Qué plan le conviene a tu grupo?</h4>
+          <p>Todos incluyen un box privado con PS5 para hasta cuatro personas. La tarifa es por box e incluye IGV.</p></div>
+      </div><div class="client-plan-grid">${Object.entries(domain.plans).map(([key, plan]) => {
+        const pack = key === 'pack';
+        const end = hour(domain.lastStart(key, 0));
+        return `<article>
+          <h5>${plan.name}</h5>
+          <strong>${money(plan.fixed || plan.hourly)} ${pack ? 'por 3 horas' : 'por hora'}</strong>
+          <p>${key === 'valle' ? 'Lunes a jueves' : 'Todos los días con servicio'} · ${hour(domain.opensAt)}–${end}</p>
+          <p>${pack ? '3 horas seguidas. Último inicio a las ' + hour(domain.lastStart(key, 3)) + '.' : 'Elige entre 1 y 3 horas dentro de esta franja.'}</p>
+          ${button('booking-plan', 'Elegir ' + plan.name, 'outline', key)}
+        </article>`;
+      }).join('')}</div>
+    </section>`;
+  }
+
   function clientDashboard() {
     const bookings = [...dashboard.bookings].sort(byTurn);
     const orders = [...dashboard.orders].sort(byNewest);
@@ -878,6 +1034,7 @@
       (needsProfile() ? '<div class="portal-note">Completa tu primer nombre, primer apellido y celular para reservar o pedir.'
         + button('profile', 'Completar datos') + '</div>' : '') +
       dashboardTabs(clientTabs, 'Mi actividad') +
+      (tab === 'general' ? clientPlanGuide() : '') +
       `<div class="dashboard-client">
         <section class="dashboard-activity" aria-labelledby="client-records-heading">
           <h4 id="client-records-heading" tabindex="-1">${title}</h4>
@@ -893,6 +1050,7 @@
       upcoming: 'Reserva válida · Próximo turno',
       ended: 'Turno finalizado',
       cancelled: 'Reserva anulada',
+      unpaid: 'Pago pendiente de confirmación',
     };
     return dashboardHeader('Verificar QR de reserva', 'Escanea el QR del comprobante o pega el código que aparece en el PDF.') +
       `<div class="qr-scanner">
@@ -981,24 +1139,63 @@
     if (role === 'client') return clientDashboard();
     if (role === 'kitchen') return dashboardTabs([['box-map', 'Mapa de boxes'], ['inventory', 'Inventario'], ['orders', 'Pedidos']], 'Confitería') +
       (tab === 'inventory' ? inventoryDashboard() : tab === 'orders' ? kitchenDashboard() :
-        dashboardHeader('Mapa de boxes', 'Consulta los pedidos vinculados a cada turno.') + boxMap(false));
-    if (role === 'reception') return dashboardTabs([['bookings', 'Cronograma'], ['verify-qr', 'Verificar QR']], 'Recepción') +
-      (tab === 'verify-qr' ? verificationPanel() : receptionDashboard());
+        dashboardHeader('Mapa de boxes', 'Consulta los pedidos vinculados a cada turno.',
+          button('register-order', 'Registrar pedido', '')) + boxMap(false));
+    if (role === 'reception') return dashboardTabs([['bookings', 'Cronograma'], ['box-day', 'Disponibilidad'], ['verify-qr', 'Verificar QR']], 'Recepción') +
+      (tab === 'verify-qr' ? verificationPanel() : tab === 'box-day' ? dailyBoxes(active) : receptionDashboard());
 
-    const views = [['overview', 'Resumen'], ['bookings', 'Recepción'], ['orders', 'Confitería'], ['inventory', 'Inventario'], ['verify-qr', 'Verificar QR']];
-    const content = tab === 'bookings' ? receptionDashboard() : tab === 'orders' ? kitchenDashboard() : tab === 'inventory' ? inventoryDashboard() : tab === 'verify-qr' ? verificationPanel() : adminDashboard();
+    const views = [['overview', 'Resumen'], ['bookings', 'Recepción'], ['box-day', 'Disponibilidad'], ['orders', 'Confitería'],
+      ['inventory', 'Inventario'], ['verify-qr', 'Verificar QR'], ['statistics', 'Estadísticas'], ['complaint-inbox', 'Reclamaciones']];
+    const pages = {
+      bookings: receptionDashboard, 'box-day': () => dailyBoxes(active), orders: kitchenDashboard, inventory: inventoryDashboard,
+      'verify-qr': verificationPanel, statistics: statisticsDashboard, 'complaint-inbox': complaintsDashboard,
+    };
+    const content = (pages[tab] || adminDashboard)();
     return dashboardTabs(views, 'Áreas de administración') + content;
+  }
+
+  function complaintsDashboard() {
+    const copyLabels = { pending: 'Copia por enviar', sent: 'Copia enviada', failed: 'Falló el envío de la copia', none: 'Sin copia por correo solicitada' };
+    const today = domain.limaClock().date;
+    return dashboardHeader('Libro de Reclamaciones', 'Atiende cada solicitud por el medio elegido y registra la respuesta enviada.',
+      button('reload-complaints', 'Actualizar')) +
+      records(complaints, sheet => `<details class="portal-record">
+        <summary><strong>Hoja N.° ${sheet.number} · ${encode(sheet.kind)} · ${dateText(sheet.date)}</strong>
+          <span class="portal-badge">${sheet.reply ? 'Respondida' : 'Por responder'}</span></summary>
+        ${window.CyberComplaints.sheetMarkup(sheet)}
+        <p class="micro">${copyLabels[sheet.copyStatus]}</p>
+        ${sheet.reply ? '' : `<form class="portal-form" data-form="complaint-reply">
+          <input type="hidden" name="number" value="${sheet.number}">
+          ${field('Fecha de envío', '<input name="date" type="date" value="' + today + '" min="' + sheet.date + '" max="' + today + '" required>')}
+          ${field('Respuesta enviada', '<textarea name="text" rows="3" maxlength="2400" required></textarea>')}
+          ${submit('Registrar respuesta enviada')}
+        </form>`}
+      </details>`, 'Todavía no hay hojas registradas.');
   }
 
   function panelContent() {
     const role = session.user.role;
-    let content = active ? '' : dashboardContent();
+    let content = !active || active.kind === 'box-day' ? dashboardContent() : '';
     if (active?.kind === 'booking') content = bookingFlow(active);
     if (active?.kind === 'order') content = orderFlow(active);
     if (active?.kind === 'move') content = scheduleForm(active);
     if (active?.kind === 'profile') content = profileForm();
     if (active?.kind === 'product') content = productForm();
     if (active?.kind === 'restock') content = stockForm(active.id);
+    if (active?.kind === 'booking-documents') {
+      const { booking } = active;
+      content = `<h3 tabindex="-1">Documentos de la reserva ${encode(booking.code)}</h3>
+        <p>${encode(booking.box)} · ${dateText(booking.date)} · ${money(booking.amount)} · ${paymentNames[booking.payment.status]}</p>
+        ${bookingDownloads(booking)}<p class="micro">Presenta el QR del comprobante en Recepción para verificar tu ingreso.</p>
+        ${button('close', 'Volver al panel')}`;
+    }
+    if (active?.kind === 'order-document') {
+      const { order } = active;
+      content = `<h3 tabindex="-1">Comprobante del pedido ${encode(order.code)}</h3>
+        <p>${money(order.amount)} · ${paymentNames[order.payment.status]}</p>
+        <div class="portal-actions">${button('receipt-order', 'Descargar comprobante de pago (PDF)', '', order.id)}
+          ${button('close', 'Volver al panel')}</div>`;
+    }
     if (active?.kind === 'remove-product') {
       content = `<h3 tabindex="-1">¿Eliminar ${encode(active.label)}?</h3>
         <p>El producto se retirará del inventario y dejará de aparecer en el menú. Los pedidos que ya lo incluyen se conservan.</p>
@@ -1173,7 +1370,13 @@
         active.items = fitStock(active.items);
         active.step = active.kind === 'booking' ? 3 : 1;
         render(true);
-      } else if (['SLOT_PAST', 'SLOT_UNAVAILABLE'].includes(error.code) && ['booking', 'move'].includes(active?.kind)) {
+      } else if (error.code === 'ORDER_BOOKING_UNAVAILABLE' && active?.kind === 'order') {
+        await refresh().catch(() => {});
+        active.items = fitStock(active.items);
+        active.bookingId = '';
+        active.step = 1;
+        render(true);
+      } else if (['SLOT_PAST', 'SLOT_UNAVAILABLE', 'DAY_NOT_PUBLISHED', 'DAY_CLOSED'].includes(error.code) && ['booking', 'move'].includes(active?.kind)) {
         active.step = 1;
         active.slots = null;
         active.slot = '';
@@ -1211,6 +1414,8 @@
     mode = 'login';
     tab = defaultTab();
     filterDate = '';
+    report = null;
+    complaints = [];
     kitchenBox = '';
     if (session.user) {
       await refresh();
@@ -1258,6 +1463,10 @@
       return;
     }
     const form = event.target.form;
+    if (form?.dataset.form === 'box-day' && active?.kind === 'box-day') {
+      const submit = mount.querySelector('[data-form="publish-boxes"] [type="submit"]');
+      submit.disabled = form.elements.date.value !== active.date;
+    }
     if (form?.dataset.form === 'schedule' && event.target.name === 'box') {
       active.box = event.target.value;
       document.getElementById('slot-next').disabled = false;
@@ -1290,6 +1499,7 @@
     if (control.type === 'number') message = 'Revisa que la cantidad esté dentro del rango mostrado.';
     if (control.type === 'date') message = 'Elige una fecha válida para el turno.';
     if (control.name.startsWith('dni-')) message = 'Ingresa un DNI de 8 dígitos para cada jugador.';
+    if (['dni', 'claimDni'].includes(control.name)) message = 'Ingresa un DNI de 8 dígitos.';
     status(message, true);
   }, true);
 
@@ -1335,19 +1545,59 @@
         return render(true);
       }
       if (action === 'filter-date') {
+        if (input.date && input.date < domain.limaClock().date) throw new Error('Elige hoy o una fecha futura.');
         filterDate = input.date;
         await refresh();
         return render();
       }
+      if (action === 'box-day') {
+        const day = await api.send('box-day', { date: input.date });
+        active = { kind: 'box-day', date: input.date, day };
+        return render();
+      }
+      if (action === 'statistics') {
+        report = await api.send(action, input);
+        return render();
+      }
+      if (action === 'complaint-reply') {
+        await api.send(action, { ...input, number: Number(input.number) });
+        complaints = await api.send('complaint-inbox');
+        notice = 'Respuesta registrada.';
+        return render();
+      }
+      if (action === 'publish-boxes') {
+        const boxes = new FormData(form).getAll('boxes');
+        const day = await api.send(action, { date: active.date, revision: active.day.revision, boxes });
+        active.day = day;
+        notice = boxes.length ? 'Disponibilidad publicada · ' + boxes.length + ' boxes.' : 'Día guardado sin servicio de boxes.';
+        return render();
+      }
       const f = active;
+      if (action === 'identify-order-customer') {
+        f.counter = input;
+        f.customer = await api.send(action, input);
+        return render(true);
+      }
+      if (action === 'register-desk-customer') {
+        const customer = await api.send(action, input);
+        if (f.kind === 'order') {
+          f.registeringCounter = false;
+          f.customer = customer;
+          return render(true);
+        }
+        f.email = customer.customerId;
+        f.registeringCustomer = false;
+        notice = 'Cliente listo para reservar · ' + customerLabel(customer);
+        return render(true);
+      }
       if (action === 'schedule') {
         readSchedule(form);
         if (usesBoxPicker(f)) {
           const key = slotKey(f);
           const selected = f.box;
-          const boxes = await freeBoxesFor(f);
+          const slot = await freeBoxesFor(f);
           if (active !== f || slotKey(f) !== key) return;
-          setFreeBoxes(f, boxes);
+          setFreeBoxes(f, slot);
           if (submitter !== 'next' || !f.box) {
             render();
             document.getElementById('slot-map-heading').focus({ preventScroll: true });
@@ -1378,6 +1628,10 @@
           notice = 'Turno ' + booking.code + ' actualizado.';
           await refresh();
         } else {
+          if (editor()) {
+            const customer = await api.send('find-customer', { reference: f.email });
+            f.email = customer.customerId;
+          }
           f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan });
           if (!f.slots.some(slot => slot.start === f.start && slot.boxes.includes(f.box))) {
             f.slot = '';
@@ -1399,16 +1653,21 @@
         const lines = currentBasket(f.items);
         if (action === 'order-items') {
           if (!lines.length) throw new Error('Añade al menos un snack o bebida.');
-          if (input.bookingId) f.bookingId = input.bookingId === 'counter' ? '' : input.bookingId;
+          if (input.bookingId && f.bookingId !== input.bookingId) {
+            f.bookingId = input.bookingId;
+            f.customer = null;
+          }
         }
         f.step += 1;
       }
       if (action === 'confirm-booking' || action === 'confirm-order') {
         f.method = input.method;
         const booking = action === 'confirm-booking';
-        const result = await api.send(booking ? 'book' : 'order', {
+        const result = await api.send(booking ? 'book' : f.staff ? 'register-order' : 'order', {
           requestId: f.requestId, date: f.date, plan: f.plan, hours: f.hours, start: f.start, box: f.box,
-          players: f.players, attendees: f.attendees, email: f.email, bookingId: f.bookingId, items: f.items, method: f.method,
+          players: f.players, attendees: f.attendees, email: f.email,
+          bookingId: !f.staff && f.bookingId === 'counter' ? '' : f.bookingId, items: f.items, method: f.method,
+          customerId: f.customer?.customerId, paymentReceived: input.paymentReceived === 'on',
         });
         if (booking) {
           document.dispatchEvent(new Event('cyberbox:booking'));
@@ -1418,11 +1677,12 @@
           notice = 'Reserva ' + result.booking.code + ' confirmada. ' + paymentNames[result.booking.payment.status] + '.';
           if (result.order && editor()) notice += ' Pedido ' + result.order.code + ' enviado a confitería.';
         } else {
-          if (!editor()) tab = 'orders';
+          if (f.staff || !editor()) tab = 'orders';
           noticeMood = 'happy';
-          notice = 'Pedido ' + result.code + ' enviado a confitería. ' + paymentNames[result.payment.status] + '.';
+          notice = 'Pedido ' + result.code + (f.staff ? ' registrado. ' : ' enviado a confitería. ') + paymentNames[result.payment.status] + '.';
         }
-        active = null;
+        active = booking && domain.paid(result.booking) ? { kind: 'booking-documents', booking: result.booking }
+          : !booking && domain.paid(result) ? { kind: 'order-document', order: result } : null;
         try {
           await refresh();
         } catch {
@@ -1473,21 +1733,59 @@
           break;
         case 'tab':
           qrResult = null;
+          active = null;
           tab = id;
           await refresh();
+          if (id === 'box-day' && editor()) {
+            const date = domain.limaClock().date;
+            const day = await api.send('box-day', { date });
+            active = { kind: 'box-day', date, day };
+          }
+          if (id === 'statistics' && session.user?.role === 'admin') {
+            report = await api.send(id, report ? { date: report.date, period: report.period } : {});
+          }
+          if (id === 'complaint-inbox' && session.user?.role === 'admin') complaints = await api.send(id);
+          break;
+        case 'reload-complaints':
+          complaints = await api.send('complaint-inbox');
           break;
         case 'close-camera':
           return stopQrCamera();
         case 'receipt-booking':
+        case 'receipt-booking-detail':
         case 'receipt-order': {
-          const kind = action === 'receipt-booking' ? 'booking' : 'order';
+          const kind = action.slice('receipt-'.length);
           return window.CyberReceipts.download(await api.send('receipt', { kind, id }));
+        }
+        case 'toggle-daily-boxes': {
+          const list = [...control.form.querySelectorAll('[name="boxes"]')];
+          const checked = !list.every(item => item.checked);
+          list.forEach(item => { item.checked = checked; });
+          control.textContent = checked ? 'Desmarcar todos' : 'Marcar todos';
+          return;
         }
         case 'all-dates':
           filterDate = '';
           break;
         case 'booking':
           return openBooking();
+        case 'booking-plan':
+          if (session.user?.role === 'client' && Object.hasOwn(domain.plans, id)) return openBooking(id);
+          return;
+        case 'open-desk-customer':
+          readSchedule(control.form);
+          active.registeringCustomer = true;
+          break;
+        case 'close-desk-customer':
+          active.registeringCustomer = false;
+          break;
+        case 'open-counter-customer':
+          active.counter = Object.fromEntries(new FormData(control.form));
+          active.registeringCounter = true;
+          break;
+        case 'close-counter-customer':
+          active.registeringCounter = false;
+          break;
         case 'profile':
           active = { kind: 'profile' };
           break;
@@ -1510,10 +1808,11 @@
           active = null;
           notice = 'Producto retirado del menú.';
           break;
+        case 'register-order':
         case 'order':
           await refresh();
           active = needsProfile() ? { kind: 'profile' }
-            : { kind: 'order', step: 1, items: {}, bookingId: id, method: 'onsite', requestId: requestId() };
+            : { kind: 'order', staff: action === 'register-order', step: 1, items: {}, bookingId: id, method: 'onsite', requestId: requestId() };
           break;
         case 'move': {
           const booking = dashboard.bookings.find(b => b.id === id);
@@ -1534,12 +1833,13 @@
           active = { kind: 'payment', id, action: action.slice(4) };
           break;
         case 'payment-booking':
-        case 'payment-order':
-          await api.send(action, { id });
-          active = null;
+        case 'payment-order': {
+          const item = await api.send(action, { id });
+          active = action === 'payment-booking' ? { kind: 'booking-documents', booking: item } : { kind: 'order-document', order: item };
           notice = 'Cobro registrado.';
           await refresh();
           break;
+        }
         case 'order-next': {
           const updated = await api.send(action, { id, status: next[dashboard.orders.find(o => o.id === id).status] });
           const delivery = readyNoticeLabels[updated.readyNotice?.status];
@@ -1595,6 +1895,34 @@
   setInterval(paintBoxes, 1000);
   setInterval(pollBoxes, 5000);
   setInterval(pollSlot, 5000);
+  let scheduleHour = '';
+  setInterval(() => {
+    const clock = domain.limaClock();
+    const key = clock.date + ':' + Math.floor(clock.minutes / 60);
+    if (scheduleHour === key) return;
+    if (scheduleHour && !busy && !panelPage.hidden) {
+      const schedule = mount.querySelector('[data-form="schedule"]');
+      if (schedule) {
+        readSchedule(schedule);
+        const expired = active.date < clock.date || (active.date === clock.date && active.start * 60 <= clock.minutes);
+        if (active.date < clock.date) {
+          active.date = clock.date;
+          active.slots = null;
+          active.slot = '';
+        }
+        if (expired) {
+          active.start = '';
+          active.box = '';
+          active.availableBoxes = null;
+        }
+        render();
+      } else if (editor() && !active && ['bookings', 'overview'].includes(tab)) {
+        if (filterDate && filterDate < clock.date) filterDate = '';
+        render();
+      }
+    }
+    if (!busy) scheduleHour = key;
+  }, 1000);
 
   function syncDashboard() {
     void pollBoxes();
@@ -1626,8 +1954,13 @@
     if (session.user) await refresh();
     render(true);
     const googleError = authRoute()?.params.get('google');
-    if (!session.user && googleError) status(googleError === 'cancelled'
-      ? 'Se canceló el acceso con Google.' : 'No se pudo iniciar sesión con Google. Usa una cuenta de Gmail o intenta de nuevo.', true);
+    if (!session.user && googleError) {
+      const messages = {
+        cancelled: 'Se canceló el acceso con Google.',
+        activate: 'Ya tienes un registro en CyberBox. Completa este formulario con el mismo correo y DNI para activar tu cuenta.',
+      };
+      status(messages[googleError] || 'No se pudo iniciar sesión con Google. Usa una cuenta de Gmail o intenta de nuevo.', true);
+    }
   }).catch(() => {
     sessionReady = true;
     render(true);

@@ -12,15 +12,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CyberBox">
   <link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=14">
-  <link rel="stylesheet" href="portal.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="portal.css?v=16">
   <script src="app.js?v=11" defer></script>
-  <script src="domain.js?v=14" defer></script>
+  <script src="domain.js?v=18" defer></script>
   <script src="transport.js?v=9" defer></script>
   <script src="chat.js?v=13" defer></script>
   <script src="receipt-tools.js?v=9" defer></script>
-  <script src="receipt.js?v=13" defer></script>
-  <script src="portal.js?v=15" defer></script>
+  <script src="receipt.js?v=14" defer></script>
+  <script src="portal.js?v=18" defer></script>
+  <script src="complaints.js?v=1" defer></script>
   <script src="install.js" defer></script>
 </head>
 <body>
@@ -253,7 +254,9 @@
           <a class="brand" href="#inicio" aria-label="CyberBox, volver al inicio"><img src="assets/cyberbox-logo.png?v=7" width="42" height="42" alt=""><span>Cyber<b>Box</b></span></a>
           <p>Gaming lounge · La Molina, Lima</p>
         </div>
-        <nav class="footerlinks" aria-label="Navegación del pie"><a href="#tarifas">Tarifas</a><a href="#reservar">Reservar</a><a href="#validacion">Validación</a><a href="#faq">Ayuda y privacidad</a></nav>
+        <nav class="footerlinks" aria-label="Navegación del pie"><a href="#tarifas">Tarifas</a><a href="#reservar">Reservar</a><a href="#validacion">Validación</a><a href="#faq">Ayuda y privacidad</a>
+          <a class="complaint-link" href="#libro-de-reclamaciones">Libro de Reclamaciones</a>
+        </nav>
       </div>
       <p class="footend">© 2026 CyberBox</p>
     </div>
@@ -271,11 +274,21 @@
       </div>
     </header>
     <main class="wrap portal-page-content" id="panel-content" aria-label="Panel de CyberBox" tabindex="-1"></main>
+    <footer class="wrap portal-legal"><a class="complaint-link" href="#libro-de-reclamaciones">Libro de Reclamaciones</a></footer>
   </div>
 
   <template id="auth-mascot-template">
     <img class="auth-mascot" src="assets/robot-excited.webp" alt="Robot de CyberBox" width="420" height="420">
   </template>
+  <template id="plan-mascot-template">
+    <img src="assets/robot-curious.webp" width="104" height="104" alt="">
+  </template>
+
+  <dialog id="complaint-dialog" aria-labelledby="complaint-dialog-title">
+    <form method="dialog"><button class="dialog-x" type="submit" aria-label="Cerrar Libro de Reclamaciones">×</button></form>
+    <h2 id="complaint-dialog-title">Libro de Reclamaciones</h2>
+    <div id="complaint-content"></div>
+  </dialog>
 
   <dialog id="install-dialog" aria-labelledby="install-dialog-title">
     <form method="dialog"><button class="dialog-x" type="submit" aria-label="Cerrar guía de instalación">×</button></form>

@@ -10,12 +10,14 @@ const { createAssistant } = require('./assistant');
 const { openStorage } = require('./storage');
 const { createMail } = require('./mail');
 const { createGoogleAuth } = require('./google');
+const { complaintConfig, registerComplaint, complaintInbox, recordReply, deliverComplaintCopy } = require('./complaints');
 
 const assistantKey = process.env.OPENAI_API_KEY?.trim();
 const askAssistant = createAssistant(assistantKey);
 
 const demo = process.argv.includes('--demo');
 const mail = demo ? null : createMail(process.env);
+const complaintBook = complaintConfig(process.env, Boolean(mail), demo);
 const google = demo ? null : createGoogleAuth(process.env);
 const creatingStaff = process.argv[2] === 'crear-personal';
 const root = path.join(__dirname, 'dist');
@@ -188,6 +190,12 @@ async function handleApi(req, res, action, database) {
     throw new domain.RuleError('Solicitud no permitida.', 403);
   }
   const input = await readBody(req);
+  if (action === 'complaint-config') return json(res, 200, complaintBook);
+  if (action === 'submit-complaint') {
+    if (complaintBook.mode !== 'active') throw new domain.RuleError('El formulario en línea todavía no está habilitado.', 503);
+    rateLimit(req);
+    return json(res, 201, await database.transaction(state => registerComplaint(state, input, complaintBook, new Date())));
+  }
   if (action === 'logout') {
     await setSession(req, res, null, database);
     return json(res, 200, sessionView(null));
@@ -219,12 +227,20 @@ async function handleApi(req, res, action, database) {
   const actor = await currentUser(req, db, database);
   if (action === 'session') return json(res, 200, sessionView(actor));
   if (!actor) throw new domain.RuleError('Inicia sesión para continuar.', 401);
+  if (action === 'complaint-inbox' || action === 'complaint-reply') {
+    if (actor.role !== 'admin') throw new domain.RuleError('Solo Administración puede gestionar el Libro de Reclamaciones.', 403);
+    if (action === 'complaint-inbox') return json(res, 200, complaintInbox(db));
+    await database.transaction(state => recordReply(state, input, new Date()));
+    return json(res, 200, {});
+  }
   if (action === 'assistant') {
     if (actor.role !== 'client') throw new domain.RuleError('Este asistente está disponible en el panel de cliente.', 403);
     return json(res, 200, await askAssistant(actor.id, input.message, db.products));
   }
 
-  if (['view', 'availability', 'box-status', 'receipt', 'verify-qr'].includes(action)) return json(res, 200, domain.execute(db, actor, action, input, makeId));
+  if (['view', 'availability', 'box-status', 'receipt', 'verify-qr', 'find-customer', 'identify-order-customer', 'box-day', 'statistics'].includes(action)) {
+    return json(res, 200, domain.execute(db, actor, action, input, makeId, new Date(), demo));
+  }
   return json(res, 200, await database.transaction(state => domain.execute(state, actor, action, input, makeId, new Date(), demo)));
 }
 
@@ -247,7 +263,8 @@ async function handleGoogle(req, res, url, database) {
     const profile = await google.profile(url.searchParams, req.headers.cookie);
     const user = await database.transaction(state => domain.googleClient(state, profile, makeId));
     await setSession(req, res, user, database);
-  } catch {
+  } catch (error) {
+    if (error.code === 'CLIENT_ACTIVATION_REQUIRED') return redirect(res, '/#crear-cuenta?google=activate');
     return redirect(res, '/#iniciar-sesion?google=error');
   }
   redirect(res, '/#panel');
@@ -386,8 +403,9 @@ async function startServer(database) {
 
   let sending;
   const notifications = mail && setInterval(() => {
-    if (!sending) sending = deliverOrderNotices(database)
-      .catch(error => console.error('No se pudo procesar un aviso de confitería.', error.code || error.name))
+    if (!sending) sending = Promise.allSettled([deliverOrderNotices(database), deliverComplaintCopy(database, mail)])
+      .then(results => results.filter(item => item.status === 'rejected').forEach(item =>
+        console.error('No se pudo procesar un correo pendiente.', item.reason?.code || item.reason?.name)))
       .finally(() => { sending = null; });
   }, 3000).unref();
   const stop = () => {

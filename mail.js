@@ -30,6 +30,8 @@ function createMail(config) {
       'Tu pedido ' + code + ' está listo. ' + (box ? 'Está asociado a ' + box + '. Consulta con Confitería para la entrega.'
         : 'Puedes recogerlo en el mostrador de Confitería.') + '\n\nCyberBox',
       '<cyberbox-order-' + id + '@cyberbox.invalid>'),
+    complaintCopy: (email, number, text, id) => send({ address: email }, 'CyberBox · Hoja de reclamación ' + number,
+      text, '<cyberbox-complaint-' + id + '@cyberbox.invalid>'),
   };
 }
 

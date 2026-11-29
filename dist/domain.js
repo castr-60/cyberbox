@@ -42,6 +42,8 @@
     state.products ||= menu.map(product => ({ ...product, stock: demo ? 20 : 0 }));
     state.registrations ||= [];
     state.stockChanges ||= [];
+    state.boxDays ||= {};
+    state.complaints ||= [];
     let next = null;
     for (const user of state.users) {
       if (user.role !== 'client' || user.customerId) continue;
@@ -86,19 +88,32 @@
     });
   }
 
-  function registrationValues(input) {
-    const profile = profileValues(input);
-    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  function emailValue(value) {
+    const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
     requireRule(email.length <= 180 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Escribe un correo electrónico válido.');
     requireRule(emailProviders.has(email.split('@')[1]), 'Usa un correo @gmail.com, @hotmail.com, @outlook.com o @yahoo.com.');
+    return email;
+  }
+
+  function dniValue(value) {
+    const dni = typeof value === 'string' ? value.trim() : '';
+    requireRule(/^\d{8}$/.test(dni), 'Escribe un DNI de 8 dígitos.');
+    return dni;
+  }
+
+  function registrationValues(input) {
+    const profile = profileValues(input);
+    const email = emailValue(input.email);
+    const claimDni = input.claimDni ? dniValue(input.claimDni) : '';
     const password = input.password;
     requireRule(typeof password === 'string' && password.length >= 10 && password.length <= 128,
       'Usa una contraseña de 10 a 128 caracteres.');
-    return { ...profile, mobile: mobileValue(input.mobile), email, password };
+    return { ...profile, mobile: mobileValue(input.mobile), email, password, ...(claimDni ? { claimDni } : {}) };
   }
 
   function beginRegistration(state, ticket, now) {
-    requireRule(!state.users.some(user => user.email === ticket.email), 'Ya existe una cuenta con ese correo.', 409);
+    requireRule(!state.users.some(user => user.email === ticket.email && !user.registrationPending),
+      'Ya existe una cuenta con ese correo.', 409);
     state.registrations = state.registrations.filter(item => item.expiresAt > now);
     const recent = state.registrations.find(item => item.email === ticket.email);
     requireRule(!recent || now - recent.createdAt >= 60_000, 'Espera un minuto para solicitar otro código.', 429);
@@ -125,11 +140,21 @@
       return { error: 'El código no coincide.' };
     }
     remove();
-    if (state.users.some(user => user.email === ticket.email)) return { error: 'Ya existe una cuenta con ese correo.', status: 409 };
+    const existing = state.users.find(user => user.email === ticket.email);
+    if (existing && !existing.registrationPending) return { error: 'Ya existe una cuenta con ese correo.', status: 409 };
+    if ((existing || ticket.claimDni) && (!existing?.dni || existing.dni !== ticket.claimDni)) {
+      return { error: 'Para recuperar el historial, vuelve a registrarte con el mismo correo y DNI usados en Recepción.', status: 409 };
+    }
     const { email, mobile, name, firstName, lastName, salt, hash } = ticket;
+    const account = { email, mobile, name, firstName, lastName, salt, hash, emailVerified: !ticket.demo };
+    if (existing) {
+      Object.assign(existing, account);
+      delete existing.registrationPending;
+      return { user: existing };
+    }
     const user = {
       id: makeId(), customerId: nextCustomerId(state.users), role: 'client',
-      email, mobile, name, firstName, lastName, salt, hash, emailVerified: !ticket.demo,
+      ...account,
     };
     state.users.push(user);
     return { user };
@@ -147,6 +172,8 @@
     }
     const existing = state.users.find(user => user.email === email);
     if (existing) {
+      requireRule(!existing.registrationPending,
+        'Activa primero el perfil creado en Recepción.', 409, 'CLIENT_ACTIVATION_REQUIRED');
       requireRule(existing.role === 'client' && existing.emailVerified && !existing.googleSub,
         'No se pudo vincular esta cuenta de Gmail.', 403);
       existing.googleSub = sub;
@@ -164,6 +191,46 @@
 
   function customerIdentity(user) {
     return user && { customerId: user.customerId, firstName: user.firstName, lastName: user.lastName, name: user.name };
+  }
+
+  function findBookingCustomer(state, reference) {
+    const value = clean(reference).toLowerCase();
+    const user = value && state.users.find(item => item.role === 'client' &&
+      (item.email === value || item.customerId?.toLowerCase() === value || item.dni === value));
+    requireRule(user, 'No encontramos al cliente. Revisa el dato o elige «Registrar cliente sin cuenta».', 404, 'CLIENT_NOT_FOUND');
+    return user;
+  }
+
+  function registerDeskCustomer(state, input, makeId) {
+    const dni = dniValue(input.dni);
+    const email = emailValue(input.email);
+    const profile = profileValues(input);
+    const mobile = mobileValue(input.mobile);
+    const existing = state.users.find(user => user.dni === dni);
+    if (existing) {
+      requireRule(existing.role === 'client' && existing.email === email && sameCustomerName(existing, profile),
+        'Ese DNI ya está registrado con otro correo. Revisa los datos antes de continuar.', 409);
+      return customerIdentity(existing);
+    }
+    const account = state.users.find(user => user.email === email);
+    if (account) {
+      requireRule(account.role === 'client' && account.emailVerified && !account.dni &&
+        sameCustomerName(account, profile) && account.mobile === mobile,
+      'Ese correo ya está registrado. Verifica el nombre, documento y celular del titular.', 409);
+      account.dni = dni;
+      return customerIdentity(account);
+    }
+    const user = {
+      ...profile, mobile, dni, email, emailVerified: false, registrationPending: true,
+      id: makeId(), customerId: nextCustomerId(state.users), role: 'client',
+    };
+    state.users.push(user);
+    return customerIdentity(user);
+  }
+
+  function sameCustomerName(user, profile) {
+    return user.firstName?.toLowerCase() === profile.firstName.toLowerCase() &&
+      user.lastName?.toLowerCase() === profile.lastName.toLowerCase();
   }
 
   function requireProfile(user) {
@@ -254,6 +321,27 @@
     return parsed;
   }
 
+  function boxDay(state, date, now) {
+    parseDate(date);
+    requireRule(date >= limaClock(now).date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
+    return state.boxDays[date] || { boxes: [], revision: 0 };
+  }
+
+  function publishBoxes(state, input, now) {
+    const current = boxDay(state, input.date, now);
+    requireRule(input.revision === current.revision, 'La disponibilidad cambió. Consulta de nuevo la fecha antes de guardar.', 409);
+    requireRule(Array.isArray(input.boxes) && input.boxes.length <= boxes.length && input.boxes.every(box => boxes.includes(box)),
+      'Selecciona boxes válidos del mapa.');
+    const enabled = boxes.filter(box => input.boxes.includes(box));
+    const conflicts = boxes.filter(box => !enabled.includes(box) && state.bookings.some(booking =>
+      booking.date === input.date && booking.box === box && acceptsOrder(booking, now)));
+    requireRule(!conflicts.length, 'Estos boxes tienen turnos vigentes: ' + conflicts.join(', ') +
+      '. Cambia o anula esos turnos antes de retirarlos.', 409);
+    const day = { boxes: enabled, revision: current.revision + 1 };
+    state.boxDays[input.date] = day;
+    return day;
+  }
+
   function slotSettings(details) {
     const date = String(details.date || '');
     const parsed = parseDate(date);
@@ -267,10 +355,10 @@
     return { date, plan, hours, lastHour: lastStart(plan, hours) };
   }
 
-  function availability(bookings, details, now, ignoreId) {
+  function availability(state, details, now, ignoreId) {
     const settings = slotSettings(details);
     const clock = limaClock(now);
-    requireRule(settings.date >= clock.date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
+    const day = boxDay(state, settings.date, now);
     const requested = details.start === undefined ? null : Number(details.start);
     if (requested !== null) {
       requireRule(Number.isInteger(requested) && requested >= opensAt && requested <= settings.lastHour,
@@ -278,26 +366,23 @@
       requireRule(settings.date !== clock.date || requested * 60 > clock.minutes,
         'Ese horario ya pasó. Consulta otro turno.', 409, 'SLOT_PAST');
     }
-    const occupied = bookings.filter(b => b.id !== ignoreId && b.date === settings.date && b.status === 'confirmed');
+    requireRule(day.revision > 0, 'La disponibilidad de esa fecha aún no se ha publicado. Consulta otra fecha.', 409, 'DAY_NOT_PUBLISHED');
+    requireRule(day.boxes.length > 0, 'No hay servicio de boxes en esa fecha. Elige otra fecha.', 409, 'DAY_CLOSED');
+    const occupied = state.bookings.filter(b => b.id !== ignoreId && b.date === settings.date && b.status === 'confirmed');
     const slots = [];
     for (let hour = requested ?? opensAt; hour <= (requested ?? settings.lastHour); hour += 1) {
       if (settings.date === clock.date && hour * 60 <= clock.minutes) continue;
-      const availableBoxes = boxes.filter(box => !occupied.some(b =>
+      const availableBoxes = day.boxes.filter(box => !occupied.some(b =>
         b.box === box && hour < b.start + b.hours && hour + settings.hours > b.start));
-      if (availableBoxes.length) slots.push({ start: hour, boxes: availableBoxes });
+      if (requested !== null) slots.push({ start: hour, boxes: availableBoxes, enabled: day.boxes });
+      else if (availableBoxes.length) slots.push({ start: hour, boxes: availableBoxes });
     }
     return slots;
   }
 
-  function checkSlot(bookings, settings, start, box, now, ignoreId) {
-    const clock = limaClock(now);
-    requireRule(settings.date >= clock.date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
-    requireRule(Number.isInteger(start) && start >= opensAt && start <= settings.lastHour && boxes.includes(box),
-      'Elige un box y un horario válido para esa tarifa.', 409, 'SLOT_UNAVAILABLE');
-    requireRule(settings.date !== clock.date || start * 60 > clock.minutes,
-      'Ese horario ya pasó. Consulta los turnos disponibles.', 409, 'SLOT_PAST');
-    const available = availability(bookings, settings, now, ignoreId).find(slot => slot.start === start);
-    requireRule(available?.boxes.includes(box), 'Ese box está ocupado para el horario elegido. Elige otro box u otro turno.',
+  function checkSlot(state, settings, start, box, now, ignoreId) {
+    const [available] = availability(state, { ...settings, start }, now, ignoreId);
+    requireRule(available.boxes.includes(box), 'Ese box no está disponible para el horario elegido. Elige otro box u otro turno.',
       409, 'SLOT_UNAVAILABLE');
   }
 
@@ -328,9 +413,67 @@
     return offer.fixed || offer.hourly * Number(hours);
   }
 
-  function payment(method) {
-    requireRule(method === 'onsite' || method === 'demo', 'Selecciona un método de pago.');
-    return { method, status: method === 'demo' ? 'simulated' : 'pending' };
+  function payment(method, now, demo) {
+    requireRule(method === 'onsite' || (demo && method === 'demo'), 'Selecciona un método de pago disponible.');
+    return method === 'demo' ? { method, status: 'simulated', paidAt: now.toISOString() } : { method, status: 'pending' };
+  }
+
+  const paid = item => ['recorded', 'simulated'].includes(item.payment?.status);
+  const boxLocation = box => boxes.indexOf(box) < 10 ? 'Zona A' : 'Zona B';
+  const igvRate = 18;
+  function taxBreakdown(total) {
+    const denominator = BigInt(100 + igvRate);
+    const base = Number((BigInt(total) * 100n + denominator / 2n) / denominator);
+    return { rate: igvRate, base, tax: total - base };
+  }
+
+  function statistics(state, input, now, demo) {
+    const date = input.date || limaClock(now).date;
+    const anchor = parseDate(date);
+    const period = input.period || 'week';
+    requireRule(['day', 'week', 'month', 'year'].includes(period), 'Elige un período válido.');
+    requireRule(date <= limaClock(now).date, 'Elige hoy o una fecha pasada.');
+    const dayKey = value => value.toISOString().slice(0, 10);
+    const offset = (from, days) => new Date(from.getTime() + days * 86_400_000);
+    const year = anchor.getUTCFullYear();
+    const month = anchor.getUTCMonth();
+    const firstOfMonth = new Date(Date.UTC(year, month, 1, 12));
+    let dates;
+    if (period === 'year') dates = Array.from({ length: 12 }, (_, index) => dayKey(new Date(Date.UTC(year, index, 1, 12))));
+    else if (period === 'month') {
+      const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      dates = Array.from({ length: days }, (_, index) => dayKey(offset(firstOfMonth, index)));
+    } else if (period === 'week') {
+      const monday = offset(anchor, -((anchor.getUTCDay() + 6) % 7));
+      dates = Array.from({ length: 7 }, (_, index) => dayKey(offset(monday, index)));
+    } else dates = [date];
+
+    const hours = Array.from({ length: 24 }, (_, hour) => hour);
+    const series = (period === 'day' ? hours : dates).map(key => ({ key, bookings: 0, orders: 0 }));
+    const buckets = new Map(series.map(bucket => [period === 'year' ? bucket.key.slice(0, 7) : bucket.key, bucket]));
+    function bucketFor(timestamp) {
+      const instant = new Date(timestamp);
+      if (!timestamp || !Number.isFinite(instant.getTime())) return;
+      const clock = limaClock(instant);
+      if (period === 'day') return clock.date === date ? buckets.get(Math.floor(clock.minutes / 60)) : undefined;
+      return buckets.get(period === 'year' ? clock.date.slice(0, 7) : clock.date);
+    }
+    const planCounts = Object.fromEntries(Object.keys(plans).map(plan => [plan, 0]));
+    const visits = hours.map(hour => ({ hour, people: 0 }));
+    for (const booking of state.bookings) {
+      const bucket = bucketFor(booking.created);
+      if (bucket) bucket.bookings++;
+      if (booking.status !== 'confirmed') continue;
+      if ((booking.payment?.status === 'recorded' || (demo && paid(booking))) &&
+          bucketFor(booking.payment.paidAt || booking.created)) planCounts[booking.plan]++;
+      const { startAt } = turnTiming(booking);
+      if (startAt <= now.getTime() && bucketFor(startAt)) visits[booking.start].people += booking.players;
+    }
+    for (const order of state.orders) {
+      const bucket = bucketFor(order.created);
+      if (bucket) bucket.orders++;
+    }
+    return { period, date, series, planCounts, visits: visits.slice(opensAt, 22), demo };
   }
 
   function isReception(actor) {
@@ -360,39 +503,46 @@
   }
 
   function receiptFor(state, actor, input) {
-    if (input.kind === 'booking') {
+    if (input.kind === 'booking' || input.kind === 'booking-detail') {
       const booking = bookingFor(state, actor, input.id);
+      const detail = input.kind === 'booking-detail';
+      requireRule(detail || paid(booking), 'El comprobante con QR estará disponible cuando se confirme el pago.', 409);
       const snacks = state.orders.find(order => order.bookingId === booking.id && order.included);
       return {
-        kind: 'booking',
+        kind: input.kind,
         code: booking.code, created: booking.created, date: booking.date, start: booking.start,
         hours: booking.hours, box: booking.box, players: booking.players, plan: plans[booking.plan].name,
+        location: boxLocation(booking.box),
         customer: booking.client || customerIdentity(state.users.find(user => user.id === booking.owner)),
-        lines: snacks?.lines || [], rent: booking.rent, amount: booking.amount,
-        payment: booking.payment, status: booking.status, qr: 'CBX:' + booking.id,
+        lines: snacks?.lines || [], status: booking.status,
+        ...(detail ? { orderCode: snacks?.code } :
+          { rent: booking.rent, amount: booking.amount, payment: booking.payment, qr: 'CBX:' + booking.id }),
       };
     }
     requireRule(input.kind === 'order', 'Selecciona un comprobante válido.');
     const order = state.orders.find(item => item.id === input.id &&
-      (actor.role === 'admin' || (actor.role === 'client' && item.owner === actor.id)));
+      (canCollectOrder(actor, item) || (actor.role === 'client' && item.owner === actor.id)));
     requireRule(order && !order.included, 'No se encontró un pedido con pago independiente.', 404);
+    requireRule(paid(order), 'El comprobante estará disponible cuando se confirme el pago.', 409);
     const booking = state.bookings.find(item => item.id === order.bookingId);
+    const owner = state.users.find(user => user.id === order.owner);
     return {
       kind: 'order', code: order.code, created: order.created, amount: order.amount,
       lines: order.lines, payment: order.payment, status: order.status,
-      customer: order.client || customerIdentity(state.users.find(user => user.id === order.owner)),
+      customer: order.client || customerIdentity(owner), documentEnding: owner?.dni?.slice(-4),
       place: booking && { box: booking.box, code: booking.code },
     };
   }
 
-  function verifyReservation(state, actor, code, now) {
+  function verifyReservation(state, actor, code, now, demo) {
     requireRule(isReception(actor), 'Solo recepción y administración pueden verificar una reserva.', 403);
     const id = typeof code === 'string' ? code.trim().replace(/^CBX:/i, '') : '';
     requireRule(/^[a-z0-9-]{16,80}$/i.test(id), 'Escanea o copia el código de un comprobante CyberBox.');
     const booking = bookingFor(state, actor, id);
     const { startAt, endAt } = turnTiming(booking);
-    const status = booking.status === 'cancelled' ? 'cancelled'
-      : now.getTime() >= endAt ? 'ended' : now.getTime() < startAt ? 'upcoming' : 'active';
+    const status = booking.status === 'cancelled' ? 'cancelled' : now.getTime() >= endAt ? 'ended'
+      : !(booking.payment?.status === 'recorded' || (demo && paid(booking))) ? 'unpaid'
+        : now.getTime() < startAt ? 'upcoming' : 'active';
     return {
       valid: ['upcoming', 'active'].includes(status), status, code: booking.code,
       box: booking.box, date: booking.date, start: booking.start, hours: booking.hours,
@@ -406,11 +556,23 @@
     return { code, box, date, start };
   }
 
-  function boxOrders(state, date) {
-    const bookings = new Map(state.bookings.filter(booking => booking.status === 'confirmed').map(booking => [booking.id, booking]));
+  function canRegisterOrder(actor) {
+    return actor.role === 'kitchen' || actor.role === 'admin';
+  }
+
+  function canCollectOrder(actor, order) {
+    return actor.role === 'admin' || (actor.role === 'kitchen' && order.source === 'kitchen');
+  }
+
+  function acceptsOrder(booking, now) {
+    return booking?.status === 'confirmed' && turnTiming(booking).endAt > now.getTime();
+  }
+
+  function boxOrders(state, now) {
+    const bookings = new Map(state.bookings.filter(booking => acceptsOrder(booking, now)).map(booking => [booking.id, booking]));
     return state.orders.filter(order => {
       const booking = bookings.get(order.bookingId);
-      return booking && order.status !== 'cancelled' && (order.status !== 'delivered' || booking.date >= date);
+      return booking && order.status !== 'cancelled';
     }).map(({ code, status, lines, bookingId }) => ({
       code, status, lines: lines.map(({ name, brand, count }) => ({ name, ...(brand ? { brand } : {}), count })),
       place: orderPlace(bookings.get(bookingId)),
@@ -420,14 +582,17 @@
   function boxStatus(state, actor, now) {
     const date = limaClock(now).date;
     const staff = actor.role !== 'client';
-    const turns = state.bookings.filter(item => item.status === 'confirmed' && item.date === date &&
+    const turns = state.bookings.filter(item => acceptsOrder(item, now) && item.date === date &&
       (staff || item.owner === actor.id)).map(item => {
       const { startAt, endAt } = turnTiming(item);
       const registered = Date.parse(item.created);
       const countdownAt = Math.max(startAt, Number.isFinite(registered) ? registered + 10 * 60_000 : startAt);
       return { box: item.box, startAt, endAt, countdownAt };
     });
-    return { serverTime: now.getTime(), boxes, turns, ...(staff ? { orders: boxOrders(state, date) } : {}) };
+    const day = state.boxDays[date];
+    return { serverTime: now.getTime(), boxes, turns, ...(staff ? {
+      orders: boxOrders(state, now), enabled: day?.boxes || [], dayPublished: Boolean(day),
+    } : {}) };
   }
 
   function view(state, actor, now) {
@@ -454,6 +619,9 @@
       ({ id, name, ...(brand ? { brand } : {}), price, available: stock > 0 })) : listed;
     return {
       user: publicUser(actor), bookings, orders, products,
+      ...(canRegisterOrder(actor) ? { orderBookings: state.bookings
+        .filter(booking => acceptsOrder(booking, now))
+        .map(booking => ({ id: booking.id, ...orderPlace(booking) })) } : {}),
       boxStatus: boxStatus(state, actor, now),
     };
   }
@@ -485,7 +653,7 @@
       case 'receipt':
         return receiptFor(state, actor, input);
       case 'verify-qr':
-        return verifyReservation(state, actor, input.code, now);
+        return verifyReservation(state, actor, input.code, now, demo);
       case 'box-status':
         requireRule(reception || client || role === 'kitchen', 'Tu cuenta no tiene acceso al mapa de boxes.', 403);
         return boxStatus(state, actor, now);
@@ -506,16 +674,34 @@
         requireRule(reception || client, 'Tu cuenta no puede consultar turnos.', 403);
         if (input.ignoreId) {
           requireRule(reception, 'Solo recepción puede modificar turnos.', 403);
-          bookingFor(state, actor, input.ignoreId);
+          requireRule(acceptsOrder(bookingFor(state, actor, input.ignoreId), now), 'Ese turno ya terminó o fue anulado.', 409);
         }
-        return availability(state.bookings, input, now, input.ignoreId);
+        return availability(state, input, now, input.ignoreId);
+      }
+      case 'box-day':
+      case 'publish-boxes':
+        requireRule(reception, 'Solo Recepción y Administración pueden publicar la disponibilidad.', 403);
+        return action === 'box-day' ? boxDay(state, input.date, now) : publishBoxes(state, input, now);
+      case 'statistics':
+        requireRule(role === 'admin', 'Solo Administración tiene acceso a las estadísticas.', 403);
+        return statistics(state, input, now, demo);
+      case 'find-customer':
+        requireRule(reception, 'Solo Recepción y Administración pueden registrar o buscar un cliente por DNI.', 403);
+        return customerIdentity(findBookingCustomer(state, input.reference));
+      case 'register-desk-customer':
+        requireRule(reception || role === 'kitchen', 'Tu cuenta no puede registrar clientes.', 403);
+        return registerDeskCustomer(state, input, makeId);
+      case 'identify-order-customer': {
+        requireRule(canRegisterOrder(actor), 'Solo Confitería y Administración pueden identificar al titular del pedido.', 403);
+        const profile = profileValues(input);
+        const customer = findBookingCustomer(state, dniValue(input.dni));
+        requireRule(sameCustomerName(customer, profile), 'El nombre y apellido no coinciden con el DNI registrado.', 409);
+        return customerIdentity(customer);
       }
       case 'book': {
         requireRule(client || reception, 'Tu cuenta no puede crear reservas.', 403);
-        const reference = String(input.email || '').trim().toLowerCase();
-        const owner = state.users.find(user => user.role === 'client' &&
-          (client ? user.id === actor.id : user.email === reference || user.customerId.toLowerCase() === reference));
-        requireRule(owner, 'No encontramos un cliente con ese correo o ID.', 404);
+        const owner = client ? state.users.find(user => user.id === actor.id) : findBookingCustomer(state, input.email);
+        requireRule(owner, 'No encontramos al cliente.', 404);
         const previous = state.bookings.find(b => b.owner === owner.id && b.requestId === input.requestId);
         if (previous) return { booking: publicBooking(previous), order: state.orders.find(o => o.bookingId === previous.id && o.included) };
         requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80, 'Vuelve a revisar la reserva.');
@@ -525,9 +711,9 @@
         requireRule(Number.isInteger(players) && players >= 1 && players <= 4, 'El box admite de uno a cuatro jugadores.');
         const attendees = attendeeValues(input.attendees, players);
         const start = Number(input.start);
-        checkSlot(state.bookings, settings, start, input.box, now);
+        checkSlot(state, settings, start, input.box, now);
         const lines = basket(input.items || {}, state.products, !client);
-        const pay = payment(input.method);
+        const pay = payment(input.method, now, demo);
         const rent = boxTotal(settings.plan, settings.hours);
         const food = foodTotal(lines);
         requireRule(Number.isSafeInteger(rent + food), 'El total de la reserva es demasiado alto.');
@@ -544,10 +730,10 @@
       case 'move': {
         requireRule(reception, 'Solo recepción o administración puede cambiar turnos.', 403);
         const booking = bookingFor(state, actor, input.id);
-        requireRule(booking.status === 'confirmed', 'El turno ya está anulado.');
+        requireRule(acceptsOrder(booking, now), 'Ese turno ya terminó o fue anulado.', 409);
         const settings = slotSettings({ ...booking, date: input.date });
         const start = Number(input.start);
-        checkSlot(state.bookings, settings, start, input.box, now, booking.id);
+        checkSlot(state, settings, start, input.box, now, booking.id);
         Object.assign(booking, { date: settings.date, start, box: input.box });
         return publicBooking(booking);
       }
@@ -571,23 +757,43 @@
         const booking = bookingFor(state, actor, input.id);
         requireRule(booking.status === 'confirmed' && booking.payment.status === 'pending', 'Este cobro ya fue registrado o no está pendiente.');
         booking.payment.status = 'recorded';
+        booking.payment.paidAt = now.toISOString();
         syncBookingPayments(state, booking);
         return publicBooking(booking);
       }
-      case 'order': {
-        requireRule(client || reception, 'Tu cuenta no puede generar pedidos.', 403);
-        const linked = input.bookingId ? bookingFor(state, actor, input.bookingId) : null;
-        requireRule(client || linked, 'Selecciona la reserva del cliente.');
-        requireRule(!linked || (linked.status === 'confirmed' && linked.date >= limaClock(now).date), 'Selecciona una reserva vigente.');
-        const owner = linked ? linked.owner : actor.id;
+      case 'order':
+      case 'register-order': {
+        const staff = action === 'register-order';
+        requireRule(staff ? canRegisterOrder(actor) : client || reception, 'Tu cuenta no puede generar pedidos.', 403);
         requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80, 'Vuelve a revisar el pedido.');
-        const previous = state.orders.find(o => o.owner === owner && o.requestId === input.requestId);
+        let linked = null;
+        if (staff) {
+          const previous = state.orders.find(o => o.registeredBy === actor.id && o.requestId === input.requestId);
+          if (previous) return previous;
+          if (input.bookingId !== 'counter') {
+            linked = state.bookings.find(booking => booking.id === input.bookingId);
+            requireRule(acceptsOrder(linked, now), 'Selecciona una reserva vigente o elige mostrador.', 409, 'ORDER_BOOKING_UNAVAILABLE');
+          }
+        } else {
+          linked = input.bookingId ? bookingFor(state, actor, input.bookingId) : null;
+          requireRule(client || linked, 'Selecciona la reserva del cliente.');
+          requireRule(!linked || acceptsOrder(linked, now), 'Selecciona una reserva vigente.');
+        }
+        const customer = staff && !linked ? findBookingCustomer(state, input.customerId) : null;
+        requireRule(!(staff && !linked) || (customer.dni && customer.customerId === input.customerId),
+          'Identifica al titular del pedido de mostrador por DNI e ID.', 409);
+        const owner = linked ? linked.owner : staff ? customer.id : actor.id;
+        const previous = !staff && state.orders.find(o => !o.registeredBy && o.owner === owner && o.requestId === input.requestId);
         if (previous) return previous;
         const lines = basket(input.items || {}, state.products, !client);
         requireRule(lines.length, 'Añade al menos un snack o bebida.');
-        const identity = requireProfile(state.users.find(user => user.id === owner));
-        const record = orderRecord(state, owner, identity, lines, payment(input.method), linked?.id || null, false, client ? 'client' : 'reception', now, makeId);
+        const identity = owner ? requireProfile(state.users.find(user => user.id === owner)) : null;
+        const source = staff ? 'kitchen' : client ? 'client' : 'reception';
+        const pay = staff && input.paymentReceived === true
+          ? { method: 'onsite', status: 'recorded', paidAt: now.toISOString() } : payment(staff ? 'onsite' : input.method, now, demo);
+        const record = orderRecord(state, owner, identity, lines, pay, linked?.id || null, false, source, now, makeId);
         record.requestId = input.requestId;
+        if (staff) record.registeredBy = actor.id;
         return record;
       }
       case 'order-next':
@@ -596,13 +802,14 @@
         const order = state.orders.find(o => o.id === input.id);
         requireRule(order, 'No se encontró el pedido.', 404);
         if (action === 'payment-order') {
-          requireRule(role === 'admin' && !order.included && order.status !== 'cancelled' && order.payment.status === 'pending', 'El cobro no está pendiente o corresponde a la reserva.', 403);
+          requireRule(canCollectOrder(actor, order) && !order.included && order.status !== 'cancelled' && order.payment.status === 'pending', 'El cobro no está pendiente o corresponde a la reserva.', 403);
           order.payment.status = 'recorded';
+          order.payment.paidAt = now.toISOString();
         } else {
           const next = phases[phases.indexOf(order.status) + 1];
           requireRule(next && order.status !== 'cancelled' && input.status === next, 'El estado ya cambió. Actualiza la bandeja.', 409);
           order.status = next;
-          if (next === 'ready') {
+          if (next === 'ready' && order.owner) {
             const owner = state.users.find(user => user.id === order.owner);
             order.readyNotice = { status: demo ? 'simulated' : owner?.emailVerified ? 'pending' : 'unavailable',
               attempts: 0, nextAt: now.getTime() };
@@ -617,6 +824,7 @@
 
   const api = {
     boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal, productLabel,
+    boxLocation, turnTiming, paid, taxBreakdown,
     upgradeState, emptyState, profileValues, attendeeValues, registrationValues, beginRegistration, finishRegistration,
     publicUser, googleClient, execute,
   };

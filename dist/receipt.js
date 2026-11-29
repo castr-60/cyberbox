@@ -3,7 +3,7 @@
 
   const commonJS = typeof module !== 'undefined' && module.exports;
   const tools = commonJS ? require('../scripts/receipt-tools') : root.CyberReceiptTools;
-  const { productLabel } = commonJS ? require('./domain') : root.CyberDomain;
+  const { productLabel, taxBreakdown, boxLocation } = commonJS ? require('./domain') : root.CyberDomain;
   const { PDFDocument, StandardFonts, rgb } = tools;
   const c = {
     navy: rgb(.063, .051, .125), ink: rgb(.12, .09, .22), muted: rgb(.31, .27, .43),
@@ -61,8 +61,9 @@
     const normal = await documentPdf.embedFont(StandardFonts.Helvetica);
     const bold = await documentPdf.embedFont(StandardFonts.HelveticaBold);
     const logo = logoBytes ? await documentPdf.embedPng(logoBytes) : null;
-    const booking = receipt.kind === 'booking';
-    const title = booking ? 'Comprobante de reserva' : 'Comprobante de confitería';
+    const detail = receipt.kind === 'booking-detail';
+    const booking = receipt.kind === 'booking' || detail;
+    const title = detail ? 'Detalle de la reserva' : booking ? 'Comprobante de pago de reserva' : 'Comprobante de pago de confitería';
     documentPdf.setTitle(title + ' ' + receipt.code);
     documentPdf.setCreator('CyberBox');
 
@@ -100,10 +101,10 @@
       page.drawRectangle({ x: margin, y: 802, width: 24, height: 2.5, color: c.cyan });
       if (logo) page.drawImage(logo, { x: right - 91, y: 713, width: 91, height: 91 });
       text('CYBERBOX', margin, 778, 16, bold, c.cyan);
-      text(title, margin, 741, 24, bold, c.white);
+      text(title, margin, 741, Math.min(24, 405 * 24 / width(title, bold, 24)), bold, c.white);
       text(receipt.code + '  |  ' + (statusLabels[receipt.status] || receipt.status), margin, 713, 11, normal, c.lavender);
       page.drawLine({ start: { x: margin, y: 42 }, end: { x: right, y: 42 }, thickness: 1, color: c.line });
-      text('CyberBox  |  Comprobante de demostración', margin, 27, 9, normal, c.muted);
+      text(detail ? 'CyberBox  |  Constancia del turno' : 'CyberBox  |  Constancia interna de pago · Sin validez tributaria', margin, 27, 9, normal, c.muted);
       rightText('Página ' + documentPdf.getPageCount(), right, 27, 9, normal, c.muted);
       y = 660;
     }
@@ -120,11 +121,12 @@
     const customer = receipt.customer || {};
     const label = customer.firstName && customer.lastName
       ? customer.firstName + ' ' + customer.lastName : customer.name || 'Cliente';
-    const summaryWidth = booking ? 310 : right - margin;
+    const summaryWidth = booking && !detail ? 310 : right - margin;
     text('TITULAR', margin, y, 10, bold, c.violet);
     y -= 20;
     await wrapped(label, 16, summaryWidth, bold);
     await wrapped('ID de cliente: ' + (customer.customerId || 'Sin ID asignado'), 11, summaryWidth);
+    if (receipt.documentEnding) await wrapped('DNI: ****' + receipt.documentEnding, 11, summaryWidth);
     await wrapped('Registrado: ' + dateFormat.format(registered) + ' a las ' + timeFormat.format(registered) + ' (hora de Lima)', 10.5, summaryWidth);
     y -= 10;
 
@@ -134,6 +136,19 @@
       await wrapped(receipt.box + '  |  ' + dateFormat.format(new Date(receipt.date + 'T12:00:00-05:00')), 15, summaryWidth, bold);
       await wrapped(time(receipt.start) + ' - ' + time(receipt.start + receipt.hours) + '  |  ' + receipt.players + (receipt.players === 1 ? ' jugador' : ' jugadores'), 12, summaryWidth);
       await wrapped('Tarifa: ' + receipt.plan, 11, summaryWidth);
+      await wrapped('Ubicación: ' + (receipt.location || boxLocation(receipt.box)), 11, summaryWidth);
+      if (detail) {
+        y -= 12;
+        text('CONFITERÍA INCLUIDA', margin, y, 10, bold, c.violet);
+        y -= 20;
+        if (receipt.orderCode) await wrapped('Pedido ' + receipt.orderCode, 11, summaryWidth, bold);
+        if (!receipt.lines.length) await wrapped('La reserva se registró sin productos de confitería.');
+        for (const item of receipt.lines) {
+          if (y < 90) addPage();
+          await wrapped(item.count + ' × ' + productLabel(item));
+        }
+        return documentPdf.save();
+      }
       const qr = tools.createQR(receipt.qr, { errorCorrectionLevel: 'M' }).modules;
       const panelSize = 144;
       const moduleSize = panelSize / (qr.size + 8);
@@ -178,11 +193,17 @@
       }
       y -= 3;
     }
-    if (y < 165) addPage();
+    if (y < 240) addPage();
     if (booking) {
       const snacks = receipt.lines.reduce((sum, line) => sum + line.price * line.count, 0);
       await wrapped(receipt.lines.length ? 'Subtotal de confitería incluida: ' + money(snacks) : 'Reserva sin productos de confitería.', 10.5, right - margin);
       y -= 4;
+    }
+    const { base, tax, rate } = taxBreakdown(receipt.amount);
+    for (const [label, value] of [['Valor de venta sin IGV', base], ['IGV (' + rate + ' %)', tax]]) {
+      text(label, margin + 9, y, 11, bold);
+      rightText(money(value), right - 9, y, 11, bold);
+      y -= 21;
     }
     page.drawRectangle({ x: margin, y: y - 26, width: right - margin, height: 36, color: c.navy });
     text(booking ? 'Total de reserva' : 'Total del pedido independiente', margin + 10, y - 12, 12, bold, c.white);
@@ -190,6 +211,10 @@
     y -= 46;
     const method = receipt.payment?.method === 'onsite' ? 'Pago en recepción' : 'Pago en línea simulado';
     await wrapped(method + '  |  ' + (paymentLabels[receipt.payment?.status] || 'Por consultar'), 11, right - margin, bold);
+    if (receipt.payment?.paidAt) {
+      const paidAt = new Date(receipt.payment.paidAt);
+      await wrapped('Fecha de pago: ' + dateFormat.format(paidAt) + ' a las ' + timeFormat.format(paidAt) + ' (hora de Lima)', 10);
+    }
     await wrapped(booking ? 'Los pedidos de confitería posteriores tienen su propio pago.' : 'Este pago se registra por separado del alquiler del box.', 10);
 
     return documentPdf.save();
@@ -210,7 +235,7 @@
     const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
     const link = root.document.createElement('a');
     link.href = url;
-    link.download = 'CyberBox-' + receipt.code + '.pdf';
+    link.download = 'CyberBox-' + receipt.code + '-' + (receipt.kind === 'booking-detail' ? 'detalle' : 'pago') + '.pdf';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

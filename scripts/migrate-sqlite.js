@@ -2,8 +2,8 @@
 
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { isDeepStrictEqual } = require('node:util');
 const { openStorage, sqlitePath } = require('../storage');
+const { matchesNormalized } = require('../postgres-state');
 const domain = require('../dist/domain');
 
 async function migrate() {
@@ -39,8 +39,8 @@ async function migrate() {
   const target = await openStorage({ databaseUrl, dataDir, demo });
   try {
     const inserted = await target.transaction(state => {
-      if (isDeepStrictEqual(state, source)) return false;
-      if (!isDeepStrictEqual(state, domain.emptyState(demo))) {
+      if (matchesNormalized(state, source)) return false;
+      if (!matchesNormalized(state, domain.emptyState(demo))) {
         throw new Error('El destino ya tiene datos. Usa una base PostgreSQL vacía para conservar ambos conjuntos.');
       }
       Object.assign(state, source);

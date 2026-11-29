@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const domain = require('./dist/domain');
+const postgresState = require('./postgres-state');
 
 const emptyPayload = JSON.stringify({ users: [], bookings: [], orders: [] });
 
@@ -96,6 +97,7 @@ async function openPostgres(connectionString, mode) {
         'INSERT INTO cyberbox_state (mode, payload) VALUES ($1, $2::jsonb) ON CONFLICT (mode) DO NOTHING',
         [mode, emptyPayload],
       );
+      await postgresState.normalize(client, mode);
     });
   } catch (error) {
     await pool.end();
@@ -103,21 +105,11 @@ async function openPostgres(connectionString, mode) {
     throw new Error('No se pudo inicializar PostgreSQL' + problem + '. Revisa DATABASE_URL y los permisos de la base.');
   }
 
-  const select = 'SELECT payload FROM cyberbox_state WHERE mode = $1';
   return {
     name: 'PostgreSQL',
-    async read() {
-      const result = await pool.query(select, [mode]);
-      return result.rows[0].payload;
-    },
+    read: () => postgresState.read(pool, mode),
     transaction(mutate) {
-      return postgresTransaction(pool, async client => {
-        const result = await client.query(select + ' FOR UPDATE', [mode]);
-        const state = result.rows[0].payload;
-        const output = mutate(state);
-        await client.query('UPDATE cyberbox_state SET payload = $2::jsonb WHERE mode = $1', [mode, JSON.stringify(state)]);
-        return output;
-      });
+      return postgresTransaction(pool, client => postgresState.update(client, mode, mutate));
     },
     async getSession(tokenHash) {
       const result = await pool.query(
