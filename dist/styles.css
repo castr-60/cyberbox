@@ -219,14 +219,9 @@ legend { padding: 0; margin-bottom: .55rem; }
 .status.error:not(:empty) { color: #ffb1c1; }
 .location, .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); align-items: center; }
 .location h2 + p { margin-top: 1.05rem; max-width: 480px; }
-.mapart {
-  position: relative; isolation: isolate; min-height: 225px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 10px;
-  background: radial-gradient(ellipse at center, #60388a55, transparent 75%), repeating-linear-gradient(0deg, transparent 0 28px, #bb9bff13 28px 29px), repeating-linear-gradient(90deg, transparent 0 28px, #bb9bff13 28px 29px), #1b162f;
-}
-.mapart::before, .mapart::after { content: ""; position: absolute; width: 145%; z-index: -1; height: 8px; border-block: 1px solid #bb9bff55; background: #bb9bff22; transform: rotate(-23deg); }
-.mapart::after { transform: rotate(33deg); }
-.mapmark { display: grid; justify-items: center; color: var(--muted); background: var(--bg); border: 1px solid var(--control); border-radius: 8px; padding: .55rem 1.2rem .85rem; font-size: .86rem; }
-.mapmark strong { color: var(--ink); font-size: 1.14rem; }
+.location-figure { margin: 0; }
+.location-figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.location-figure figcaption { margin-top: .5rem; color: var(--muted); font-size: .88rem; }
 .faq { align-items: start; }
 .faq-list { border-top: 1px solid var(--line); }
 .faq details { border-bottom: 1px solid var(--line); }

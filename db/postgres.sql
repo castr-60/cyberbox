@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS cyberbox_bookings (
   slot_date date NOT NULL,
   start_hour smallint NOT NULL CHECK (start_hour BETWEEN 0 AND 23),
   duration smallint NOT NULL CHECK (duration BETWEEN 1 AND 3),
-  players smallint NOT NULL CHECK (players BETWEEN 1 AND 4),
+  players smallint NOT NULL CONSTRAINT cyberbox_bookings_player_count CHECK (players BETWEEN 1 AND 6),
   plan text NOT NULL CHECK (plan IN ('valle', 'base', 'pack')),
   rent bigint NOT NULL CHECK (rent >= 0),
   status text NOT NULL CHECK (status IN ('confirmed', 'cancelled')),
@@ -106,6 +106,19 @@ CREATE TABLE IF NOT EXISTS cyberbox_bookings (
   FOREIGN KEY (mode, customer_id) REFERENCES cyberbox_accounts (mode, id),
   FOREIGN KEY (mode, payment_id) REFERENCES cyberbox_payments (mode, id)
 );
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cyberbox_bookings'::regclass AND conname = 'cyberbox_bookings_players_check'
+  ) THEN
+    ALTER TABLE cyberbox_bookings
+      DROP CONSTRAINT cyberbox_bookings_players_check,
+      ADD CONSTRAINT cyberbox_bookings_player_count CHECK (players BETWEEN 1 AND 6);
+  END IF;
+END;
+$$;
 
 CREATE TABLE IF NOT EXISTS cyberbox_attendees (
   mode text NOT NULL,

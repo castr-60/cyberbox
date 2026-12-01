@@ -26,7 +26,7 @@
     tarifas: {
       question: '¿Cuánto cuesta un box?',
       keywords: /\b(precio\w*|tarifa\w*|cuesta|costo\w*|cuanto (sale|pago)|cobran|soles|oferta\w*|ahorro|saver|classic|pack)\b/,
-      answer: 'Los precios son por box. Cyber Saver cuesta S/20 por hora, Cyber Classic S/30 por hora y el Squad Pack S/80 por 3 horas. Si son cuatro, pueden dividir el total entre todos.',
+      answer: 'Los precios son por box. Cyber Saver cuesta S/20 por hora, Cyber Classic S/30 por hora y el Squad Pack S/80 por 3 horas. Pueden dividir el total entre quienes jueguen.',
       link: ['#tarifas', 'Ver tarifas']
     },
     horarios: {
@@ -36,20 +36,20 @@
     },
     capacidad: {
       question: '¿Cómo organizo una partida con amigos?',
-      keywords: /\b(capacidad|cuantos|cuantas|jugadores|personas|amigos|grupos|cinco|seis)\b/,
-      answer: 'Pueden jugar hasta cuatro por box. Elijan un horario y revisen cuánto le toca a cada uno. Con el Squad Pack, cuatro amigos pueden jugar tres horas por S/20 cada uno.',
+      keywords: /\b(capacidad|cuantos|cuantas|jugadores|personas|amigos|grupos|cinco|seis|duo|squad|party)\b/,
+      answer: 'Se proyectan 6 boxes: 2 Duo para hasta 2 jugadores, 3 Squad para hasta 4 y 1 Party para hasta 6. Indica cuántos van a jugar al reservar para ver qué boxes admiten a tu grupo.',
       link: ['#reservar', 'Calcular mi partida']
     },
     reserva: {
       question: '¿Cómo reservo?',
       keywords: /\b(reserv\w*|disponib\w*|agend\w*|whatsapp|contact\w*|registro|confirm\w*|llamar)\b/,
-      answer: 'Inicia sesión, elige la fecha y un box disponible. Añade snacks si quieres y revisa el total. Puedes dejar el pago pendiente en recepción o simularlo en línea.',
+      answer: 'Inicia sesión, indica cuántos jugarán y elige la fecha y un box con capacidad para tu grupo. Añade snacks si quieres y revisa el total. En la demo puedes simular el pago.',
       link: ['#reservar', 'Ir a la reserva']
     },
     ubicacion: {
       question: '¿Dónde queda CyberBox?',
-      keywords: /\b(donde|direccion|ubic\w*|llegar|molina|sede|local|fontana)\b/,
-      answer: 'La zona propuesta es La Molina, Lima, cerca de la Av. La Fontana y la Av. Javier Prado Este. Es una ubicación referencial del proyecto.',
+      keywords: /\b(donde|direccion|ubic\w*|llegar|molina|sede|local)\b/,
+      answer: 'El local está proyectado en La Molina, Lima. La dirección definitiva está por confirmar.',
       link: ['#ubicacion', 'Ver la zona']
     },
     instalacion: {
@@ -59,12 +59,12 @@
     },
     snacks: {
       keywords: /\b(menu|snack\w*|comer|comida\w*|bebida\w*|piqueo\w*|dulce\w*|hambre)\b/,
-      answer: 'En tu panel puedes revisar el menú de confitería, sus precios y qué productos están disponibles.',
+      answer: 'La oferta incluye snacks y bebidas envasados. En tu panel puedes revisar el menú, los precios y qué productos están disponibles.',
       link: ['#experiencia', 'Ver la experiencia']
     },
     equipo: {
       keywords: /\b(ps5|playstation|consola\w*|mandos|equip\w*|juegos|torneo\w*|incluye|limpieza|pantalla|sofa|box\w*)\b/,
-      answer: 'Cada box contempla una PlayStation 5, mandos, pantalla grande y sofá. Hay espacio para hasta cuatro jugadores.',
+      answer: 'Cada box privado contempla una PlayStation 5, pantalla, mandos, asientos cómodos y aire acondicionado.',
       link: ['#experiencia', 'Conocer los boxes']
     }
   };

@@ -1,17 +1,17 @@
 'use strict';
 
 const cachePrefix = 'cyberbox-shell-';
-const shellCache = cachePrefix + 'v17';
+const shellCache = cachePrefix + 'v19';
 const assets = [
-  './index.html', './styles.css?v=15', './portal.css?v=16', './app.js?v=11', './chat.js?v=13', './install.js',
-  './domain.js?v=18', './transport.js?v=9', './portal.js?v=18', './receipt-tools.js?v=9', './receipt.js?v=14', './complaints.js?v=1', './manifest.webmanifest?v=7',
+  './index.html', './styles.css?v=16', './portal.css?v=17', './app.js?v=11', './chat.js?v=14', './install.js',
+  './domain.js?v=19', './transport.js?v=9', './portal.js?v=19', './receipt-tools.js?v=9', './receipt.js?v=15', './complaints.js?v=1', './manifest.webmanifest?v=7',
   './assets/cyberbox-logo.png?v=7', './assets/cyberbox-icon.png?v=7',
   './assets/app-icon-192.png?v=7', './assets/app-icon-512.png?v=7', './assets/app-maskable-512.png?v=7',
   './assets/apple-touch-icon.png?v=7', './assets/barlow-condensed-800.woff2',
   './assets/space-grotesk.woff2', './assets/gaming-lounge-small.webp', './assets/gaming-with-friends.webp',
   './assets/gaming-with-friends-small.webp', './assets/snacks.webp', './assets/social.webp',
   './assets/robot-thoughtful.webp', './assets/robot-excited.webp', './assets/robot-happy.webp', './assets/robot-curious.webp',
-  './assets/cyberbox-trailer-poster.webp'
+  './assets/cyberbox-trailer-poster.webp', './assets/cyberbox-la-molina.webp'
 ];
 const scope = self.registration.scope;
 const assetUrls = new Set(assets.map(path => new URL(path, scope).href));

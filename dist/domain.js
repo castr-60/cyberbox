@@ -1,7 +1,19 @@
 (function (root) {
   'use strict';
 
-  const boxes = Array.from({ length: 20 }, (_, index) => 'Box ' + (index + 1));
+  const boxTypes = [
+    { name: 'Duo', capacity: 2, count: 2 },
+    { name: 'Squad', capacity: 4, count: 3 },
+    { name: 'Party', capacity: 6, count: 1 },
+  ];
+  const maxPlayers = Math.max(...boxTypes.map(type => type.capacity));
+  const boxName = number => 'Box ' + number;
+  const boxNumber = box => Number(/^Box ([1-9]\d*)$/.exec(box)?.[1]);
+  const boxesByType = boxTypes.flatMap(type => Array(type.count).fill(type));
+  const boxes = boxesByType.map((_, index) => boxName(index + 1));
+  const boxZones = [{ name: 'Zona A', boxes: boxes.slice(0, 3) }, { name: 'Zona B', boxes: boxes.slice(3) }];
+  const boxType = box => boxesByType[boxNumber(box) - 1];
+  const fitsBox = (box, players) => (boxType(box)?.capacity ?? 0) >= players;
   const opensAt = 10;
   const lastStart = (plan, hours) => (plan === 'valle' ? 15 : 22) - hours;
   const plans = {
@@ -324,7 +336,8 @@
   function boxDay(state, date, now) {
     parseDate(date);
     requireRule(date >= limaClock(now).date, 'Esa fecha ya pasó. Elige hoy o una fecha futura.', 409, 'SLOT_PAST');
-    return state.boxDays[date] || { boxes: [], revision: 0 };
+    const day = state.boxDays[date];
+    return day ? { ...day, boxes: day.boxes.filter(box => boxes.includes(box)) } : { boxes: [], revision: 0 };
   }
 
   function publishBoxes(state, input, now) {
@@ -352,7 +365,9 @@
     requireRule(plan !== 'pack' || hours === 3, 'Squad Pack dura tres horas.');
     const weekday = parsed.getUTCDay();
     requireRule(plan !== 'valle' || (weekday >= 1 && weekday <= 4), 'Cyber Saver está disponible de lunes a jueves.');
-    return { date, plan, hours, lastHour: lastStart(plan, hours) };
+    const players = Number(details.players ?? 1);
+    requireRule(Number.isInteger(players) && players >= 1 && players <= maxPlayers, 'Selecciona de uno a seis jugadores.');
+    return { date, plan, hours, players, lastHour: lastStart(plan, hours) };
   }
 
   function availability(state, details, now, ignoreId) {
@@ -368,11 +383,12 @@
     }
     requireRule(day.revision > 0, 'La disponibilidad de esa fecha aún no se ha publicado. Consulta otra fecha.', 409, 'DAY_NOT_PUBLISHED');
     requireRule(day.boxes.length > 0, 'No hay servicio de boxes en esa fecha. Elige otra fecha.', 409, 'DAY_CLOSED');
+    const suitable = day.boxes.filter(box => fitsBox(box, settings.players));
     const occupied = state.bookings.filter(b => b.id !== ignoreId && b.date === settings.date && b.status === 'confirmed');
     const slots = [];
     for (let hour = requested ?? opensAt; hour <= (requested ?? settings.lastHour); hour += 1) {
       if (settings.date === clock.date && hour * 60 <= clock.minutes) continue;
-      const availableBoxes = day.boxes.filter(box => !occupied.some(b =>
+      const availableBoxes = suitable.filter(box => !occupied.some(b =>
         b.box === box && hour < b.start + b.hours && hour + settings.hours > b.start));
       if (requested !== null) slots.push({ start: hour, boxes: availableBoxes, enabled: day.boxes });
       else if (availableBoxes.length) slots.push({ start: hour, boxes: availableBoxes });
@@ -381,6 +397,9 @@
   }
 
   function checkSlot(state, settings, start, box, now, ignoreId) {
+    requireRule(boxes.includes(box), 'Elige uno de los boxes del plano actual.', 409, 'SLOT_UNAVAILABLE');
+    requireRule(fitsBox(box, settings.players), 'Este box admite hasta ' + (boxType(box)?.capacity || 0) +
+      ' jugadores. Elige un box con capacidad para tu grupo.', 409, 'SLOT_UNAVAILABLE');
     const [available] = availability(state, { ...settings, start }, now, ignoreId);
     requireRule(available.boxes.includes(box), 'Ese box no está disponible para el horario elegido. Elige otro box u otro turno.',
       409, 'SLOT_UNAVAILABLE');
@@ -419,7 +438,8 @@
   }
 
   const paid = item => ['recorded', 'simulated'].includes(item.payment?.status);
-  const boxLocation = box => boxes.indexOf(box) < 10 ? 'Zona A' : 'Zona B';
+  const boxLocation = box => boxZones.find(zone => zone.boxes.includes(box))?.name ||
+    (boxNumber(box) <= 10 ? 'Zona A (plano anterior)' : 'Zona B (plano anterior)');
   const igvRate = 18;
   function taxBreakdown(total) {
     const denominator = BigInt(100 + igvRate);
@@ -512,7 +532,7 @@
         kind: input.kind,
         code: booking.code, created: booking.created, date: booking.date, start: booking.start,
         hours: booking.hours, box: booking.box, players: booking.players, plan: plans[booking.plan].name,
-        location: boxLocation(booking.box),
+        location: boxLocation(booking.box), boxType: boxType(booking.box)?.name,
         customer: booking.client || customerIdentity(state.users.find(user => user.id === booking.owner)),
         lines: snacks?.lines || [], status: booking.status,
         ...(detail ? { orderCode: snacks?.code } :
@@ -546,6 +566,7 @@
     return {
       valid: ['upcoming', 'active'].includes(status), status, code: booking.code,
       box: booking.box, date: booking.date, start: booking.start, hours: booking.hours,
+      needsRelocation: ['upcoming', 'active', 'unpaid'].includes(status) && !fitsBox(booking.box, booking.players),
       customer: booking.client || customerIdentity(state.users.find(user => user.id === booking.owner)),
       payment: booking.payment,
     };
@@ -582,7 +603,7 @@
   function boxStatus(state, actor, now) {
     const date = limaClock(now).date;
     const staff = actor.role !== 'client';
-    const turns = state.bookings.filter(item => acceptsOrder(item, now) && item.date === date &&
+    const turns = state.bookings.filter(item => boxes.includes(item.box) && acceptsOrder(item, now) && item.date === date &&
       (staff || item.owner === actor.id)).map(item => {
       const { startAt, endAt } = turnTiming(item);
       const registered = Date.parse(item.created);
@@ -591,7 +612,8 @@
     });
     const day = state.boxDays[date];
     return { serverTime: now.getTime(), boxes, turns, ...(staff ? {
-      orders: boxOrders(state, now), enabled: day?.boxes || [], dayPublished: Boolean(day),
+      orders: boxOrders(state, now).filter(order => boxes.includes(order.place.box)),
+      enabled: (day?.boxes || []).filter(box => boxes.includes(box)), dayPublished: Boolean(day),
     } : {}) };
   }
 
@@ -672,11 +694,14 @@
       }
       case 'availability': {
         requireRule(reception || client, 'Tu cuenta no puede consultar turnos.', 403);
+        let details = input;
         if (input.ignoreId) {
           requireRule(reception, 'Solo recepción puede modificar turnos.', 403);
-          requireRule(acceptsOrder(bookingFor(state, actor, input.ignoreId), now), 'Ese turno ya terminó o fue anulado.', 409);
+          const booking = bookingFor(state, actor, input.ignoreId);
+          requireRule(acceptsOrder(booking, now), 'Ese turno ya terminó o fue anulado.', 409);
+          details = { ...input, players: booking.players };
         }
-        return availability(state, input, now, input.ignoreId);
+        return availability(state, details, now, input.ignoreId);
       }
       case 'box-day':
       case 'publish-boxes':
@@ -707,9 +732,8 @@
         requireRule(typeof input.requestId === 'string' && input.requestId.length >= 16 && input.requestId.length <= 80, 'Vuelve a revisar la reserva.');
         const identity = requireProfile(owner);
         const settings = slotSettings(input);
-        const players = Number(input.players);
-        requireRule(Number.isInteger(players) && players >= 1 && players <= 4, 'El box admite de uno a cuatro jugadores.');
-        const attendees = attendeeValues(input.attendees, players);
+        requireRule(input.players != null, 'Selecciona cuántos jugadores asistirán.');
+        const attendees = attendeeValues(input.attendees, settings.players);
         const start = Number(input.start);
         checkSlot(state, settings, start, input.box, now);
         const lines = basket(input.items || {}, state.products, !client);
@@ -717,7 +741,7 @@
         const rent = boxTotal(settings.plan, settings.hours);
         const food = foodTotal(lines);
         requireRule(Number.isSafeInteger(rent + food), 'El total de la reserva es demasiado alto.');
-        const { date, plan, hours } = settings;
+        const { date, plan, hours, players } = settings;
         const booking = {
           id: makeId(), code: 'B-' + (state.bookings.length + 1), requestId: input.requestId,
           date, plan, hours, start, box: input.box, players, attendees, owner: owner.id, client: identity, status: 'confirmed',
@@ -824,7 +848,7 @@
 
   const api = {
     boxes, opensAt, lastStart, plans, menu, roles, maxPerProduct, RuleError, limaClock, basket, foodTotal, boxTotal, productLabel,
-    boxLocation, turnTiming, paid, taxBreakdown,
+    boxTypes, boxType, boxZones, boxName, boxNumber, fitsBox, maxPlayers, boxLocation, turnTiming, paid, taxBreakdown,
     upgradeState, emptyState, profileValues, attendeeValues, registrationValues, beginRegistration, finishRegistration,
     publicUser, googleClient, execute,
   };

@@ -133,7 +133,8 @@
     if (booking) {
       text('DETALLE DEL TURNO', margin, y, 10, bold, c.violet);
       y -= 19;
-      await wrapped(receipt.box + '  |  ' + dateFormat.format(new Date(receipt.date + 'T12:00:00-05:00')), 15, summaryWidth, bold);
+      await wrapped([receipt.box, receipt.boxType, dateFormat.format(new Date(receipt.date + 'T12:00:00-05:00'))]
+        .filter(Boolean).join('  |  '), 15, summaryWidth, bold);
       await wrapped(time(receipt.start) + ' - ' + time(receipt.start + receipt.hours) + '  |  ' + receipt.players + (receipt.players === 1 ? ' jugador' : ' jugadores'), 12, summaryWidth);
       await wrapped('Tarifa: ' + receipt.plan, 11, summaryWidth);
       await wrapped('Ubicación: ' + (receipt.location || boxLocation(receipt.box)), 11, summaryWidth);

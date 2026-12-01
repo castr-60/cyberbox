@@ -154,13 +154,22 @@
         '<li' + (index + 1 === step ? ' aria-current="step"' : '') + '>' + encode(label) + '</li>').join('') + '</ol>';
   }
 
+  function boxLabel(box) {
+    const type = domain.boxType(box);
+    return type ? box + ' · ' + type.name : box;
+  }
+
+  function boxTile(box) {
+    return `<strong>${encode(boxLabel(box))}</strong><small class="box-capacity">Hasta ${domain.boxType(box).capacity} jugadores</small>`;
+  }
+
   function options(slots, choice) {
     return slots.flatMap(slot => slot.boxes.map(box =>
-      opt(slot.start + '|' + box, hour(slot.start) + ' · ' + box, choice))).join('');
+      opt(slot.start + '|' + box, hour(slot.start) + ' · ' + boxLabel(box), choice))).join('');
   }
 
   const usesBoxPicker = f => f.kind === 'booking' && session.user?.role === 'client';
-  const slotKey = f => [f.date, f.plan, f.hours, f.start].join('|');
+  const slotKey = f => [f.date, f.plan, f.hours, f.start, f.players].join('|');
 
   function startOptions(f, clock) {
     if (f.date < clock.date) return opt('', 'Elige hoy o una fecha futura', '');
@@ -171,42 +180,39 @@
       starts.map(value => opt(value, hour(value), f.start)).join('');
   }
 
-  function boxFloor(boxes, renderBox) {
+  function boxFloor(renderBox) {
     return `<div class="box-floor">
-      <div class="box-wing" role="group" aria-label="Zona A"><p class="box-zone">Zona A</p>
-        <div class="live-box-grid">${boxes.slice(0, 10).map(renderBox).join('')}</div>
-      </div>
-      <span class="box-aisle" aria-hidden="true">Pasillo</span>
-      <div class="box-wing" role="group" aria-label="Zona B"><p class="box-zone">Zona B</p>
-        <div class="live-box-grid">${boxes.slice(10).map(renderBox).join('')}</div>
-      </div>
+      ${domain.boxZones.map(zone => `<div class="box-wing" role="group" aria-label="${zone.name}">
+        <p class="box-zone">${zone.name}</p><div class="live-box-grid">${zone.boxes.map(renderBox).join('')}</div>
+      </div>`).join('<span class="box-aisle" aria-hidden="true">Pasillo</span>')}
     </div>
     <p class="box-entrance">Entrada y recepción <span>Plano esquemático</span></p>`;
   }
 
   function boxPicker(f) {
     const legend = '<div class="live-box-legend"><span class="free">Disponible</span>' +
-      '<span class="occupied">Ocupado</span><span class="closed">Sin servicio</span><span class="selected">Seleccionado</span></div>';
+      '<span class="occupied">Ocupado</span><span class="closed">Sin servicio</span><span class="too-small">Capacidad insuficiente</span><span class="selected">Seleccionado</span></div>';
     return `<fieldset class="live-box-map slot-map" aria-describedby="slot-map-note slot-map-status">
       <legend id="slot-map-heading" tabindex="-1">Elige tu box</legend>
       <div class="live-box-heading">
         <p id="slot-map-note">${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)} · ${domain.plans[f.plan].name}</p>
         ${legend}
       </div>
-      ${boxFloor(domain.boxes, box => {
+      ${boxFloor(box => {
           const available = f.availableBoxes.includes(box);
-          const state = available ? 'free' : f.enabledBoxes.includes(box) ? 'occupied' : 'closed';
-          const label = { free: 'Disponible', occupied: 'Ocupado', closed: 'Sin servicio' }[state];
+          const state = available ? 'free' : !f.enabledBoxes.includes(box) ? 'closed' :
+            domain.fitsBox(box, f.players) ? 'occupied' : 'too-small';
+          const label = { free: 'Disponible', occupied: 'Ocupado', closed: 'Sin servicio', 'too-small': 'Grupo demasiado grande' }[state];
           return `<label class="slot-box">
             <input type="radio" name="box" value="${encode(box)}" ${available ? '' : 'disabled'} ${f.box === box && available ? 'checked' : ''}>
             <span class="live-box ${state}">
-              <strong>${encode(box)}</strong>
+              ${boxTile(box)}
               <span class="slot-box-base">${label}</span>
               <span class="slot-box-selected" aria-hidden="true">Seleccionado</span>
             </span>
           </label>`;
       })}
-      <p class="micro" id="slot-map-status" role="status">${f.availableBoxes.length ? '' : 'No quedan boxes para ese horario. Elige otra hora o fecha.'}</p>
+      <p class="micro" id="slot-map-status" role="status">${f.availableBoxes.length ? '' : 'No hay boxes disponibles para tu grupo en este horario. Prueba otra hora o fecha.'}</p>
     </fieldset>`;
   }
 
@@ -218,17 +224,19 @@
     const planSelect = field('Plan', '<select name="plan">' + Object.entries(domain.plans).map(([id, plan]) => opt(id, plan.name + ' · ' + money(plan.fixed || plan.hourly) + (plan.fixed ? ' / 3 h' : ' / h'), f.plan)).join('') + '</select>');
     const duration = field('Duración', '<select name="hours">' + (f.plan === 'pack' ? [3] : [1, 2, 3]).map(value =>
       opt(value, value + (value === 1 ? ' hora' : ' horas'), f.hours)).join('') + '</select>');
-    const players = field('Jugadores', '<select name="players">' + [1, 2, 3, 4].map(n => opt(n, n, f.players)).join('') + '</select>');
+    const players = field('Jugadores', '<select name="players">' +
+      Array.from({ length: domain.maxPlayers }, (_, index) => opt(index + 1, index + 1, f.players)).join('') + '</select>');
     const time = picker ? field('Hora de inicio', '<select name="start" required>' + startOptions(f, clock) + '</select>') : '';
     const fields = booking ? date : planSelect + date + duration + time + players;
     const slots = f.slots?.filter(slot => f.date > clock.date || (f.date === clock.date && slot.start * 60 > clock.minutes));
     const found = picker ? (f.availableBoxes && boxPicker(f)) : slots && (slots.length
       ? field('Hora de inicio y box', '<select name="slot" required>' + opt('', 'Elige un horario y box', f.slot) + options(slots, f.slot) + '</select>')
-      : '<p class="portal-note">No hay boxes libres para la fecha y duración elegidas. Prueba otro día u otra duración.</p>');
+      : '<p class="portal-note">No hay boxes libres con capacidad para este grupo. Prueba otra fecha o duración.</p>');
     return `
       <h3 tabindex="-1">${booking ? 'Cambiar turno ' + encode(booking.code) : 'Elige el turno para tu grupo'}</h3>
       <p>${booking ? 'Se conservan la tarifa, la duración y los snacks de la reserva.' :
-        picker ? 'Elige un plan, fecha y hora. Al consultar, podrás elegir un box en el mapa.' : 'Selecciona fecha, plan y duración para consultar los boxes disponibles.'}</p>
+        picker ? 'Elige cuántos jugarán, el plan, la fecha y la hora. Luego selecciona en el mapa un box con espacio para tu grupo.' :
+          'Indica cuántos jugarán y selecciona la fecha, el plan y la duración para consultar los boxes disponibles.'}</p>
       <form class="portal-form" data-form="schedule">
         ${editor() && !booking ? field('DNI, correo o ID del cliente', '<input name="email" type="text" maxlength="180" value="' + encode(f.email) + '" required>') +
           '<div class="portal-actions">' + button('open-desk-customer', 'Registrar cliente sin cuenta') + '</div>' : ''}
@@ -292,7 +300,7 @@
       '<div><dt>' + item.count + ' × ' + encode(productLabel(item)) + '</dt><dd>' + money(item.price * item.count) + '</dd></div>').join('');
     return `<aside class="portal-receipt">
       <h4>Resumen del importe</h4>
-      ${isBooking ? `<p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + Number(f.hours))}<br>
+      ${isBooking ? `<p>${encode(boxLabel(f.box))} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + Number(f.hours))}<br>
         ${domain.plans[f.plan].name} · ${f.players} jugadores</p>` : '<p>' +
         (linked ? encode(linked.code + ' · ' + linked.box + ' · ' + dateText(linked.date) + ' · ' + hour(linked.start)) : 'Recoger en mostrador') + '</p>'}
       <dl>
@@ -346,7 +354,7 @@
       </fieldset>`;
     }).join('');
     return `<h3 tabindex="-1">Registra a los jugadores</h3>
-      <p>${encode(f.box)} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)}</p>
+      <p>${encode(boxLabel(f.box))} · ${dateText(f.date)} · ${hour(f.start)}–${hour(f.start + f.hours)}</p>
       <p>Completa los nombres, apellidos y DNI de 8 dígitos de cada persona.${session.mode?.startsWith('demo') ? ' Usa datos ficticios en la demo.' : ''}</p>
       <form class="portal-form" data-form="attendees">
         ${players}
@@ -406,9 +414,12 @@
     const costLabel = boxOnly ? 'Alquiler del box' : 'Box ' + money(booking.rent) + ' · Snacks ' + money(booking.food);
     return `
       <article class="portal-record">
-        <div class="portal-record-head"><h4>${booking.code} · ${booking.box}</h4>${badge(booking.status, cancelled ? 'Anulada' : 'Confirmada')}</div>
+        <div class="portal-record-head"><h4>${booking.code} · ${encode(boxLabel(booking.box))}</h4>${badge(booking.status, cancelled ? 'Anulada' : 'Confirmada')}</div>
         <p><strong>${dateText(booking.date)} · ${hour(booking.start)}–${hour(booking.start + booking.hours)}</strong></p>
         <p>${domain.plans[booking.plan].name} · ${booking.players} jugadores</p>
+        ${valid && !domain.fitsBox(booking.box, booking.players) ?
+          '<p class="portal-note">' + (editor() ? 'Reserva del plano anterior. Cambia el turno a un box con capacidad para el grupo.' :
+            'Recepción debe confirmar el box de esta reserva.') + '</p>' : ''}
         ${booking.customer ? '<p>' + encode(customerLabel(booking.customer)) + (editor() ? ' · ' + encode(booking.customer.email) : '') + '</p>' : ''}
         ${booking.attendees?.length ? '<details class="record-players"><summary>Ver jugadores</summary><ul class="order-lines">' +
           booking.attendees.map(person => '<li>' + encode(person.firstName + ' ' + person.lastName) +
@@ -674,9 +685,9 @@
       <fieldset class="live-box-map">
         <legend>${dateText(date)} · ${summary}</legend>
         ${day.revision ? '' : '<p class="micro">Selecciona los boxes que estarán disponibles. Guardar sin seleccionar ninguno registra el día sin servicio.</p>'}
-        ${boxFloor(domain.boxes, box => `<label class="daily-box">
+        ${boxFloor(box => `<label class="daily-box">
           <input type="checkbox" name="boxes" value="${encode(box)}" ${day.boxes.includes(box) ? 'checked' : ''}>
-          <span>${encode(box)}</span></label>`)}
+          <span>${boxTile(box)}</span></label>`)}
       </fieldset>
       <div class="portal-actions">${button('toggle-daily-boxes', 'Marcar todos')}${submit('Guardar disponibilidad')}</div>
     </form>`;
@@ -738,10 +749,10 @@
       <p>Selecciona un box para consultar sus pedidos y sus estados.</p>
       ${occupancy ? '' : '<p class="dashboard-empty" id="box-map-empty" hidden>No hay pedidos vinculados a boxes para mostrar.</p>'}
       <div class="kitchen-map-layout">
-        <div id="live-boxes" ${occupancy ? 'data-occupancy' : ''}>${boxFloor(domain.boxes, box => `
+        <div id="live-boxes" ${occupancy ? 'data-occupancy' : ''}>${boxFloor(box => `
           <button type="button" class="live-box kitchen-map-box" data-do="kitchen-box" data-id="${encode(box)}"
             aria-pressed="false" aria-controls="kitchen-box-orders">
-            <strong>${encode(box)}</strong>${occupancy ? '<span data-box-state></span><small data-box-time></small>' : ''}
+            ${boxTile(box)}${occupancy ? '<span data-box-state></span><small data-box-time></small>' : ''}
             <span data-box-count></span><small data-box-orders-state hidden></small>
           </button>`)}</div>
         <section id="kitchen-box-orders" class="kitchen-box-orders" aria-labelledby="kitchen-box-orders-heading" aria-live="polite"></section>
@@ -810,8 +821,8 @@
   }
 
   async function freeBoxesFor(f) {
-    const { date, plan, hours, start } = f;
-    const slots = await api.send('availability', { date, plan, hours, start });
+    const { date, plan, hours, start, players } = f;
+    const slots = await api.send('availability', { date, plan, hours, start, players });
     return slots.find(slot => slot.start === start) || { boxes: [], enabled: [] };
   }
 
@@ -897,7 +908,7 @@
       if (overview.textContent !== states) overview.textContent = states;
       overview.hidden = !states;
     }
-    const content = `<h5 id="kitchen-box-orders-heading">${encode(selected)}</h5>
+    const content = `<h5 id="kitchen-box-orders-heading">${encode(boxLabel(selected))}</h5>
       ${selectedOrders.length ? selectedOrders.map(order => `<article class="box-order-ticket">
         <header><strong>Pedido ${encode(order.code)}</strong>${badge(order.status, phaseNames[order.status])}</header>
         <p class="micro">${dateText(order.place.date)} · ${hour(order.place.start)} · ${encode(order.place.code)}</p>
@@ -1003,7 +1014,7 @@
       <div class="client-plans-intro">
         ${planMascot}
         <div><h4 id="client-plans-title">¿Qué plan le conviene a tu grupo?</h4>
-          <p>Todos incluyen un box privado con PS5 para hasta cuatro personas. La tarifa es por box e incluye IGV.</p></div>
+          <p>Todos incluyen un box privado con PS5, mandos, pantalla, asientos cómodos y aire acondicionado. Elige Duo (hasta 2), Squad (hasta 4) o Party (hasta 6) según tu grupo. La tarifa es por box e incluye IGV.</p></div>
       </div><div class="client-plan-grid">${Object.entries(domain.plans).map(([key, plan]) => {
         const pack = key === 'pack';
         const end = hour(domain.lastStart(key, 0));
@@ -1066,10 +1077,11 @@
         </form>
       </div>` +
       (qrResult ? `<article class="portal-record qr-result">
-        <div class="portal-record-head"><h4>${encode(qrResult.box)} · ${encode(qrResult.code)}</h4>
+        <div class="portal-record-head"><h4>${encode(boxLabel(qrResult.box))} · ${encode(qrResult.code)}</h4>
           ${badge(qrResult.valid ? 'confirmed' : 'cancelled', labels[qrResult.status])}</div>
         <p>${dateText(qrResult.date)} · ${hour(qrResult.start)}–${hour(qrResult.start + qrResult.hours)}</p>
         <p>${encode(customerLabel(qrResult.customer))}</p>
+        ${qrResult.needsRelocation ? '<p class="portal-note">Reserva del plano anterior. Confirma el nuevo box con Recepción.</p>' : ''}
         ${badge(qrResult.payment.status, paymentNames[qrResult.payment.status])}
       </article>` : '');
   }
@@ -1473,12 +1485,10 @@
     }
     if (form?.dataset.form === 'schedule' && ['date', 'plan', 'hours', 'start', 'players'].includes(event.target.name)) {
       readSchedule(form);
-      if (event.target.name !== 'players') {
-        active.slots = null;
-        active.slot = '';
-        active.availableBoxes = null;
-        active.box = '';
-      }
+      active.slots = null;
+      active.slot = '';
+      active.availableBoxes = null;
+      active.box = '';
       render();
       mount.querySelector('[name="' + event.target.name + '"]')?.focus({ preventScroll: true });
     }
@@ -1614,7 +1624,8 @@
         if (submitter !== 'next') {
           const slot = form.elements.slot;
           if (slot && !slot.value) slot.required = false;
-          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan, ignoreId: f.kind === 'move' ? f.id : undefined });
+          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan, players: f.players,
+            ignoreId: f.kind === 'move' ? f.id : undefined });
           return render();
         }
         if (!f.slot) throw new Error('Selecciona una hora de inicio y un box.');
@@ -1632,7 +1643,7 @@
             const customer = await api.send('find-customer', { reference: f.email });
             f.email = customer.customerId;
           }
-          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan });
+          f.slots = await api.send('availability', { date: f.date, hours: f.hours, plan: f.plan, players: f.players });
           if (!f.slots.some(slot => slot.start === f.start && slot.boxes.includes(f.box))) {
             f.slot = '';
             render(true);
