@@ -39,7 +39,6 @@ const relations = {
 };
 
 const table = key => 'cyberbox_' + key;
-const boxId = box => domain.boxes.indexOf(box) + 1;
 const filled = entries => Object.fromEntries(entries.filter(([, value]) => value != null));
 const fromRow = (row, fields) => filled(Object.entries(fields).map(([property, column]) => [property, row[column]]));
 const toRow = (item, fields) => filled(Object.entries(fields).map(([property, column]) => [column, item[property]]));
@@ -54,7 +53,7 @@ function relationalRows(state) {
   });
   const serviceDays = Object.entries(state.boxDays).map(([service_date, value]) => ({ service_date, revision: value.revision }));
   const serviceBoxes = Object.entries(state.boxDays).flatMap(([service_date, value]) =>
-    value.boxes.map(box => ({ service_date, box_id: boxId(box) })));
+    value.boxes.map(box => ({ service_date, box_id: domain.boxNumber(box) })));
   const rows = {
     accounts, service_days: serviceDays, service_boxes: serviceBoxes,
     products: state.products.map((item, position) => ({ ...toRow(item, productFields), position })),
@@ -70,7 +69,7 @@ function relationalRows(state) {
   }
   state.bookings.forEach((item, position) => {
     rows.bookings.push({
-      ...toRow(item, bookingFields), position, created_at: item.created, box_id: boxId(item.box),
+      ...toRow(item, bookingFields), position, created_at: item.created, box_id: domain.boxNumber(item.box),
       payment_id: addPayment(item.payment, 'booking:' + item.id),
     });
     (item.attendees || []).forEach(({ firstName, lastName, dni }, position) => rows.attendees.push({
@@ -136,14 +135,14 @@ function restoreState(payload, rows) {
     const food = included.get(row.id) || 0;
     const people = (attendees.get(row.id) || []).map(person => ({ firstName: person.first_name, lastName: person.last_name, dni: person.dni }));
     return {
-      ...fromRow(row, bookingFields), box: domain.boxes[row.box_id - 1], created: iso(row.created_at),
+      ...fromRow(row, bookingFields), box: domain.boxName(row.box_id), created: iso(row.created_at),
       attendees: people, client: identities.get(row.customer_id), payment: { ...payments.get(row.payment_id) },
       food, amount: row.rent + food,
     };
   });
   const serviceBoxes = grouped(rows.service_boxes, 'service_date');
   const boxDays = Object.fromEntries(rows.service_days.map(({ service_date, revision }) =>
-    [service_date, { revision, boxes: (serviceBoxes.get(service_date) || []).map(item => domain.boxes[item.box_id - 1]) }]));
+    [service_date, { revision, boxes: (serviceBoxes.get(service_date) || []).map(item => domain.boxName(item.box_id)) }]));
   const complaints = rows.complaints.map(row => ({
     ...fromRow(row, complaintFields),
     ...(row.replied_on ? { reply: { date: row.replied_on, text: row.reply_text } } : {}),

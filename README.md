@@ -86,9 +86,9 @@ Para recuperar el historial, abre «Crear cuenta», usa el mismo DNI y correo qu
 
 Confitería y Administración pueden agregar productos con nombre, marca opcional, precio y stock inicial, o reponer unidades. Las marcas distintas del mismo producto tienen existencias independientes. Al confirmar un pedido o una reserva con snacks se descuenta el stock en la misma transacción. Si el pedido vinculado a una reserva se anula antes de que Confitería lo ponga en preparación, las unidades vuelven al inventario. Las bases existentes parten de existencias por configurar en producción y cantidades de ejemplo en la demo.
 
-El plano esquemático tiene 20 boxes. El cliente consulta disponibilidad según plan, fecha, hora y duración. El mapa marca los boxes disponibles, ocupados y seleccionados. Recepción y Administración ven el mapa de ocupación actual. La cuenta regresiva indica el tiempo hasta el fin del turno y aparece cuando han pasado al menos diez minutos desde el registro de la reserva.
+El plano esquemático muestra los seis boxes previstos para La Molina, Lima, con dirección por confirmar. Box 1 y Box 2 son Duo (hasta 2 personas), Box 3 a Box 5 son Squad (hasta 4), y Box 6 es Party (hasta 6). El cliente consulta según tamaño del grupo, plan, fecha, hora y duración. El mapa identifica los boxes sin capacidad suficiente y solo permite seleccionar los disponibles para el grupo. Recepción y Administración ven el mapa de ocupación actual. La cuenta regresiva indica el tiempo hasta el fin del turno y aparece cuando han pasado al menos diez minutos desde el registro de la reserva.
 
-Confitería tiene tres secciones: Mapa de boxes, Inventario y Pedidos. Su mapa muestra los 20 boxes y resalta los que tienen pedidos pendientes. Al seleccionar un box se muestran los productos, el turno y el estado. El mapa muestra pedidos de turnos vigentes y futuros. Recepción y Administración consultan los mismos estados en sus mapas de ocupación. Los pedidos de mostrador siguen disponibles en la bandeja. El cliente ve los pedidos de su propia cuenta.
+Confitería tiene tres secciones: Mapa de boxes, Inventario y Pedidos. Su mapa muestra los seis boxes activos y resalta los que tienen pedidos pendientes. Al seleccionar un box se muestran los productos, el turno y el estado. El mapa muestra pedidos de turnos vigentes y futuros. Recepción y Administración consultan los mismos estados en sus mapas de ocupación. Los pedidos de mostrador siguen disponibles en la bandeja. El cliente ve los pedidos de su propia cuenta.
 
 «Eliminar producto» requiere confirmar. El producto se retira del inventario y del menú, y los pedidos y comprobantes anteriores se conservan.
 
@@ -107,7 +107,7 @@ En «Verificar QR», Recepción puede escanear con la cámara, seleccionar una i
 - Con pago en recepción, el importe queda pendiente hasta que el personal lo registra. El pago en línea es una simulación. La aplicación procesa estados e importes, sin solicitar tarjetas ni conectarse a una pasarela.
 - Anular un turno libera el box y cancela sus pedidos pendientes de entrega. Los cobros registrados quedan visibles para revisión.
 
-`dist/index.html` y los archivos de `dist/` son el sitio editable del servidor. El menú, el número de boxes y las tarifas se configuran en `dist/domain.js`. La base de datos no viene incluida en el ZIP.
+`dist/index.html` y los archivos de `dist/` son el sitio editable del servidor. El menú, los tipos y capacidades de los boxes y las tarifas por turno se configuran en `dist/domain.js`. La base de datos no viene incluida en el ZIP.
 
 ### Disponibilidad, pagos y estadísticas
 
@@ -125,6 +125,6 @@ El proveedor debe atender los reclamos y quejas dentro de 15 días hábiles impr
 
 ### Tablas normalizadas en PostgreSQL
 
-La aplicación guarda las cuentas en `cyberbox_accounts`, con ID, primer nombre, primer apellido, documento, correo y celular en campos separados. DNI, correo y código de cliente son únicos por entorno. Las reservas y los pedidos apuntan al mismo ID de cuenta, y se relacionan con sus pagos, jugadores y productos por claves foráneas. El pedido incluido en una reserva comparte el pago de esa reserva. Los precios de las líneas son los aplicados al momento de la compra.
+La aplicación guarda las cuentas en `cyberbox_accounts`, con ID, primer nombre, primer apellido, documento, correo y celular en campos separados. DNI, correo y código de cliente son únicos por entorno. Las reservas y los pedidos apuntan al mismo ID de cuenta, y se relacionan con sus pagos, jugadores y productos por claves foráneas. Los IDs de box anteriores se conservan para el historial. Las reservas vigentes de un box retirado o con capacidad insuficiente se marcan en el cronograma para que Recepción pueda reubicarlas. El pedido incluido en una reserva comparte el pago de esa reserva. Los precios de las líneas son los aplicados al momento de la compra.
 
 Al iniciar con `DATABASE_URL`, el servidor crea las tablas e importa el estado anterior de PostgreSQL en una transacción. El Libro usa su propia tabla porque admite hojas de personas sin cuenta. Los códigos de verificación temporales se mantienen en el registro de estado por entorno. El archivo SQLite de origen sigue siendo compatible con `npm run db:migrate`.
